@@ -1,0 +1,10 @@
+{
+  "manifest_version": 3,
+  "name": "Fact Check Extension",
+  "version": "0.1.0",
+  "description": "Prototype: right-click selected text to fact-check it.",
+  "permissions": ["contextMenus"],
+  "background": {
+    "service_worker": "background.js"
+  }
+}
