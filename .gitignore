@@ -2,3 +2,6 @@
 config.js
 .DS_Store
 Thumbs.db
+.agents/skills/
+.claude/skills/
+skills-lock.json

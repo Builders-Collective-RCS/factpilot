@@ -4,16 +4,53 @@
 // on every restart, and calling contextMenus.create() again with the same id
 // throws a "duplicate id" error. Menu items persist across restarts, so
 // creating them once on install is enough.
+importScripts('config.js');
+
 chrome.runtime.onInstalled.addListener(() => {
-  chrome.contextMenus.create({
-    id: "fact-check",
-    title: "Fact Check",
-    contexts: ["selection"] // only show when the user has selected text
+  chrome.contextMenus.removeAll(() => {
+    chrome.contextMenus.create({
+      id: "fact-check",
+      title: "Fact Check",
+      contexts: ["selection"]
+    });
   });
 });
 
 // Fires when the user clicks our menu item. For Milestone 1 we only log the
 // selected text; fact-checking logic comes in a later milestone.
-chrome.contextMenus.onClicked.addListener((info, tab) => {
-  console.log(info.selectionText);
+chrome.contextMenus.onClicked.addListener(async (info, tab) => {
+  const prompt = "Fact check this claim: " + info.selectionText;
+
+  try {
+    const response = await fetch(
+      "https://generativelanguage.googleapis.com/v1beta/interactions",
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "x-goog-api-key": GEMINI_API_KEY
+        },
+        body: JSON.stringify({
+          model: "gemini-3.5-flash-lite",
+          input: prompt,
+          tools: [{ type: "google_search" }]
+        })
+      }
+    );
+
+    const data = await response.json();
+
+    const modelOutputStep = data.steps.find(step => step.type === "model_output");
+    const textBlock = modelOutputStep.content.find(block => block.type === "text");
+    const answerText = textBlock.text;
+
+    chrome.scripting.executeScript({
+      target: { tabId: tab.id },
+      func: (text) => alert(text),
+      args: [answerText]
+    });
+
+  } catch (error) {
+    console.error("Fact check failed:", error);
+  }
 });
