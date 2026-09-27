@@ -1,7 +1,12 @@
 .env
 config.js
+config.py
+test_prompt.py
+results.csv
+hard_results.csv
 .DS_Store
 Thumbs.db
 .agents/skills/
 .claude/skills/
 skills-lock.json
+__pycache__/

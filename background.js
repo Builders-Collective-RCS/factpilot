@@ -19,7 +19,12 @@ chrome.runtime.onInstalled.addListener(() => {
 // Fires when the user clicks our menu item. For Milestone 1 we only log the
 // selected text; fact-checking logic comes in a later milestone.
 chrome.contextMenus.onClicked.addListener(async (info, tab) => {
-  const prompt = "Fact check this claim: " + info.selectionText;
+  const prompt =
+    "Fact check this claim: " + info.selectionText +
+    "\n\nRespond concisely — 2 to 4 sentences maximum. " +
+    "Start your response with exactly one of these labels followed by a colon: " +
+    "TRUE, FALSE, MISLEADING, OPINION, OUTDATED, or UNCLEAR. " +
+    "Then give a brief explanation.";
 
   try {
     const response = await fetch(
