@@ -1,0 +1,45 @@
+# FactPilot — Agent Instructions
+
+FactPilot is a **prototype** Chrome extension (Manifest V3) that lets users select text on any webpage, right-click, and get an AI fact-check verdict via a browser `alert()`. See `README.md` for the full project overview, setup steps, and Roadmap.
+
+## Project philosophy — read this first
+
+This is a learning-focused portfolio project, not a production codebase. Keep changes **minimal and scoped** to whatever the issue/PR comment actually asks for — don't refactor unrelated code, don't introduce new frameworks or dependencies, and don't "improve" things beyond what was requested. If a task seems to call for a significant architecture change, flag that in a comment instead of just doing it.
+
+## Tech stack
+
+- **Extension:** Manifest V3, plain JavaScript (no build step, no frameworks, no TypeScript). Background logic lives in `background.js` as a service worker.
+- **AI model:** Google Gemini, called via the `/v1beta/interactions` endpoint (not the older `/v1beta/models/{model}:generateContent` pattern — that's deprecated for this project). Auth is via an `x-goog-api-key` header, not a `?key=` query param.
+- **Search grounding:** enabled via `tools: [{ type: "google_search" }]` in the request body — this is core to the product, don't remove it.
+- **Testing tooling:** `testing/test_prompt.py`, a standalone Python script (uses `requests`) that batch-tests the same Gemini call `background.js` makes, against a fixed set of claims with expected answers, saving results to gitignored CSVs. This is dev tooling only — it never runs inside the extension itself, since browsers have no Python runtime.
+
+## Important: this API has changed multiple times already
+
+During development, Google deprecated a model name, then changed the entire API endpoint shape (from `generateContent` to `/v1beta/interactions`) within the same project's lifetime. **Do not assume any previously-working model name or request shape is still current.** If a task involves touching the Gemini API call, verify against current documentation (`https://ai.google.dev/gemini-api/docs/models` and `https://ai.google.dev/gemini-api/docs/google-search`) rather than pattern-matching to what's already in the code.
+
+## Security — never violate these
+
+- **Never commit API keys.** `config.js` and `testing/config.py` hold real keys and are gitignored — keep it that way. Never hardcode a key directly into `background.js`, `test_prompt.py`, or any tracked file, even temporarily.
+- If a task requires referencing where the key comes from, reference the existing `GEMINI_API_KEY` variable pattern — don't invent a new config mechanism.
+
+## Response parsing pattern
+
+Gemini's response has an `interaction.steps` array. To extract the actual answer:
+1. Find the step where `type === "model_output"`
+2. Within its `content` array, find the block where `type === "text"`
+3. That block's `text` field is the answer
+
+This logic is duplicated intentionally in both `background.js` (JS) and `testing/test_prompt.py` (Python) — keep both in sync if it changes.
+
+## Permissions
+
+`manifest.json` requests exactly three permissions, each for a specific reason:
+- `contextMenus` — adds the right-click "Fact Check" option
+- `scripting` — injects the `alert()` into the page (service workers have no DOM)
+- `activeTab` — temporary access to the current tab, granted only on the user's context-menu click, instead of requesting permanent access to every site (`<all_urls>`)
+
+Don't add broader permissions than a task actually requires.
+
+## Current status
+
+See the "Status" and "Roadmap" sections in `README.md` for what's built versus what's still open. Keep `README.md` in sync if you complete a Roadmap item.
