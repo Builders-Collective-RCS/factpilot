@@ -30,16 +30,23 @@ A Chrome extension that lets you select text on any webpage and get an AI-genera
    ```
 2. Get a free Gemini API key from [https://aistudio.google.com/apikey](https://aistudio.google.com/apikey).
    > Note: brand-new free-tier projects can sometimes hit an immediate 429 quota error due to a known Google-side provisioning bug on new projects. An existing/established key tends to work fine.
-3. Create a `config.js` file in the project root (gitignored, never committed) containing:
-   ```js
-   const GEMINI_API_KEY = "your-api-key-here";
-   ```
+3. Copy `config.example.js` to `config.js` and paste in your real key.
 4. Load the extension:
    - Go to `chrome://extensions`
    - Enable Developer mode
    - Click "Load unpacked"
    - Select the project folder
    - Test by selecting text on any page and right-clicking "Fact Check"
+
+## Prompt testing (optional)
+
+`testing/test_prompt.py` batch-tests the same Gemini call against a fixed set of claims.
+
+1. `pip install requests`
+2. Copy `testing/config.example.py` to `testing/config.py` and add your key.
+3. Run `python testing/test_prompt.py`
+
+Results are written to `results.csv` and `hard_results.csv`, which are gitignored.
 
 ## Technical details
 

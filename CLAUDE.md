@@ -20,6 +20,7 @@ During development, Google deprecated a model name, then changed the entire API 
 ## Security — never violate these
 
 - **Never commit API keys.** `config.js` and `testing/config.py` hold real keys and are gitignored — keep it that way. Never hardcode a key directly into `background.js`, `test_prompt.py`, or any tracked file, even temporarily.
+- `config.example.js` and `testing/config.example.py` are the tracked placeholder templates (no real key, safe to commit). The real `config.js` and `testing/config.py` stay gitignored.
 - If a task requires referencing where the key comes from, reference the existing `GEMINI_API_KEY` variable pattern — don't invent a new config mechanism.
 
 ## Response parsing pattern
