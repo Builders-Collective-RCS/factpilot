@@ -43,4 +43,12 @@ Don't add broader permissions than a task actually requires.
 
 ## Current status
 
-See the "Status" and "Roadmap" sections in `README.md` for what's built versus what's still open. Keep `README.md` in sync if you complete a Roadmap item.
+The prototype is done: select text, right-click Fact Check, labeled verdict from Gemini with Google Search grounding, shown in an `alert()`. Output quality is the priority now — the next phase is an evaluation harness and prompt improvement against it (Roadmap items 1-2 in `README.md`), before any UI work. UI work (Roadmap item 6) is parked until quality is proven. See the "Status" and "Roadmap" sections in `README.md` for the full order of what's built versus what's still open. Keep `README.md` in sync if you complete a Roadmap item.
+
+## Evaluation and cost rules
+
+- Any prompt change must be checked with the eval harness in `testing/` before merging.
+- Never use the holdout cases for tuning or as prompt examples.
+- Scripts that call the Gemini API must have a hard `max_calls` limit and log token usage and search-query counts. Never write unattended or endless loops.
+- Grounded requests are billed per search query. Do not add repeat runs or automated tuning loops unless the issue explicitly asks for them.
+- Never commit API keys or copyrighted article text.

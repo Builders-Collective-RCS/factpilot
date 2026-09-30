@@ -15,6 +15,7 @@ A Chrome extension that lets you select text on any webpage and get an AI-genera
 - [x] Context menu integration (Manifest V3)
 - [x] Gemini API call with search grounding
 - [x] Result displayed via `alert()`
+- [x] Prompt tested on 26 claims with `testing/test_prompt.py`; verdict labels TRUE / FALSE / MISLEADING / OPINION / OUTDATED / UNCLEAR
 
 **Not done:**
 - [ ] Proper UI beyond `alert()`
@@ -48,6 +49,8 @@ A Chrome extension that lets you select text on any webpage and get an AI-genera
 
 Results are written to `results.csv` and `hard_results.csv`, which are gitignored.
 
+**Cost note:** eval runs call a paid API. Scripts must have a call cap and log usage, and there are no unattended loops until a budget is agreed.
+
 ## Technical details
 
 - Manifest V3, service worker background script
@@ -59,8 +62,9 @@ Results are written to `results.csv` and `hard_results.csv`, which are gitignore
 
 ## Roadmap
 
-- Replace `alert()` with a proper in-page UI
-- Render Markdown formatting instead of showing raw asterisks
-- Surface the actual sources Gemini cited
-- Add graceful error handling (rate limits, network failures, no selection)
-- Add an options page for users to enter their own API key instead of a hardcoded `config.js`
+1. Evaluation harness (`testing/`): about 20 test cases built from articles (true, full lies, half-truths, misleading, outdated), each with an expected verdict and a handwritten justification. The model returns JSON `{verdict, justification}`. The script reports a score like 17/20, and a second model call grades the justification against the handwritten one. About 6 cases are held out and never used for tuning.
+2. Improve the prompt against the harness: compare claim-only vs claim plus article text, and add a "what's missing" line. Keep only changes that raise the score, and check the holdout.
+3. Show cited sources, taken from the `url_citation` annotations in the response, not from model-written text.
+4. Bring the winning prompt into the extension: send page title, URL and article text, and parse the JSON response.
+5. Experiment: missing context and base rates. Every number must come from a cited source, and "no reliable data found" is an allowed answer. Build it only if the experiment finds real, citable numbers.
+6. Later: an in-page panel to replace `alert()`, error handling (no selection, rate limit, network failure, no sources), and an options page for the user's own API key. Before relying on user-supplied keys, verify whether free-tier keys can use Google Search grounding on Gemini 3.x models.
