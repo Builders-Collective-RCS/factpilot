@@ -51,6 +51,22 @@ Results are written to `results.csv` and `hard_results.csv`, which are gitignore
 
 **Cost note:** eval runs call a paid API. Scripts must have a call cap and log usage, and there are no unattended loops until a budget is agreed.
 
+## Testing
+
+`testing/cases.json` holds 20 cases (14 dev, 6 holdout). `testing/run_eval.py` runs them against Gemini:
+
+```
+python run_eval.py --dry-run
+python run_eval.py --split dev --max-calls 14
+python run_eval.py --split holdout --max-calls 6
+```
+
+Needs `testing/config.py` (copied from `config.example.py`). `run_*.json` outputs are gitignored.
+
+**v1 results:** dev 14/14, holdout 5/6 — small sample, a single run is noisy.
+
+**Cost:** roughly $0.25 per dev run and $0.10 per holdout run, mostly search queries.
+
 ## Technical details
 
 - Manifest V3, service worker background script
@@ -62,8 +78,8 @@ Results are written to `results.csv` and `hard_results.csv`, which are gitignore
 
 ## Roadmap
 
-1. Evaluation harness (`testing/`): about 20 test cases built from articles (true, full lies, half-truths, misleading, outdated), each with an expected verdict and a handwritten justification. The model returns JSON `{verdict, justification}`. The script reports a score like 17/20, and a second model call grades the justification against the handwritten one. About 6 cases are held out and never used for tuning.
-2. Improve the prompt against the harness: compare claim-only vs claim plus article text, and add a "what's missing" line. Keep only changes that raise the score, and check the holdout.
+1. Evaluation harness (`testing/`): about 20 test cases built from articles (true, full lies, half-truths, misleading, outdated), each with an expected verdict and a handwritten justification. The model returns JSON `{verdict, justification}`. The script reports a score like 17/20, and a second model call grades the justification against the handwritten one. About 6 cases are held out and never used for tuning. — **Done, without the judge step** (justifications reviewed by hand; judge deferred until a budget is agreed).
+2. Improve the prompt against the harness: compare claim-only vs claim plus article text, and add a "what's missing" line. Keep only changes that raise the score, and check the holdout. — **Partly done (v1):** label definitions tightened. Claim-only vs claim plus article comparison still open.
 3. Show cited sources, taken from the `url_citation` annotations in the response, not from model-written text.
 4. Bring the winning prompt into the extension: send page title, URL and article text, and parse the JSON response.
 5. Experiment: missing context and base rates. Every number must come from a cited source, and "no reliable data found" is an allowed answer. Build it only if the experiment finds real, citable numbers.

@@ -11,7 +11,7 @@ This is a learning-focused portfolio project, not a production codebase. Keep ch
 - **Extension:** Manifest V3, plain JavaScript (no build step, no frameworks, no TypeScript). Background logic lives in `background.js` as a service worker.
 - **AI model:** Google Gemini, called via the `/v1beta/interactions` endpoint (not the older `/v1beta/models/{model}:generateContent` pattern — that's deprecated for this project). Auth is via an `x-goog-api-key` header, not a `?key=` query param.
 - **Search grounding:** enabled via `tools: [{ type: "google_search" }]` in the request body — this is core to the product, don't remove it.
-- **Testing tooling:** `testing/test_prompt.py`, a standalone Python script (uses `requests`) that batch-tests the same Gemini call `background.js` makes, against a fixed set of claims with expected answers, saving results to gitignored CSVs. This is dev tooling only — it never runs inside the extension itself, since browsers have no Python runtime.
+- **Testing tooling:** `testing/test_prompt.py`, `testing/run_eval.py`, and `testing/cases.json` — standalone Python tooling (uses `requests`) that batch-tests the same Gemini call `background.js` makes, against a fixed set of claims with expected answers, saving results to gitignored CSV and JSON files. This is dev tooling only — it never runs inside the extension itself, since browsers have no Python runtime.
 
 ## Important: this API has changed multiple times already
 
@@ -43,7 +43,7 @@ Don't add broader permissions than a task actually requires.
 
 ## Current status
 
-The prototype is done: select text, right-click Fact Check, labeled verdict from Gemini with Google Search grounding, shown in an `alert()`. Output quality is the priority now — the next phase is an evaluation harness and prompt improvement against it (Roadmap items 1-2 in `README.md`), before any UI work. UI work (Roadmap item 6) is parked until quality is proven. See the "Status" and "Roadmap" sections in `README.md` for the full order of what's built versus what's still open. Keep `README.md` in sync if you complete a Roadmap item.
+The prototype is done: select text, right-click Fact Check, labeled verdict from Gemini with Google Search grounding, shown in an `alert()`. The evaluation harness and prompt v1 (Roadmap items 1-2 in `README.md`) are done. The next step is bringing the prompt into the extension (Roadmap item 4): send page title, URL and article text, and parse the JSON response. UI work (Roadmap item 6) is parked until quality is proven. See the "Status" and "Roadmap" sections in `README.md` for the full order of what's built versus what's still open. Keep `README.md` in sync if you complete a Roadmap item.
 
 ## Evaluation and cost rules
 
