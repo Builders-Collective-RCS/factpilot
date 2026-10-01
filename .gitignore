@@ -9,3 +9,4 @@ Thumbs.db
 .claude/skills/
 skills-lock.json
 __pycache__/
+testing/run_*.json
