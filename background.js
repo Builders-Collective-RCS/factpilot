@@ -6,6 +6,25 @@
 // creating them once on install is enough.
 importScripts('config.js');
 
+// This function runs INSIDE the web page, not in the service worker.
+function readPage() {
+  const root = document.querySelector("article") || document.querySelector("main") || document.body;
+  const paragraphs = Array.from(root.querySelectorAll("p"))
+    .map(p => p.innerText.trim())
+    .filter(t => t.length > 40);
+  let text = paragraphs.join("\n\n");
+  if (text.length < 200) {
+    text = root.innerText;
+  }
+  const meta = document.querySelector('meta[property="article:published_time"]');
+  return {
+    title: document.title,
+    url: location.href,
+    published: meta ? meta.content : "unknown",
+    text: text.slice(0, 6000)
+  };
+}
+
 chrome.runtime.onInstalled.addListener(() => {
   chrome.contextMenus.removeAll(() => {
     chrome.contextMenus.create({
@@ -19,6 +38,12 @@ chrome.runtime.onInstalled.addListener(() => {
 // Fires when the user clicks our menu item. For Milestone 1 we only log the
 // selected text; fact-checking logic comes in a later milestone.
 chrome.contextMenus.onClicked.addListener(async (info, tab) => {
+  const [injection] = await chrome.scripting.executeScript({
+    target: { tabId: tab.id },
+    func: readPage
+  });
+  const page = injection.result;
+  console.log(page);
   const prompt =
     "Fact check this claim: " + info.selectionText +
     "\n\nRespond concisely — 2 to 4 sentences maximum. " +
