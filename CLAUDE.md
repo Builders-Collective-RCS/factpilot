@@ -32,6 +32,8 @@ Gemini's response has an `interaction.steps` array. To extract the actual answer
 
 This logic is duplicated intentionally in both `background.js` (JS) and `testing/test_prompt.py` (Python) — keep both in sync if it changes.
 
+The verdict JSON parsing (`parseVerdict` in `background.js`) is mirrored in `testing/run_eval.py` (`parse_verdict`) — the two must stay in sync.
+
 ## Permissions
 
 `manifest.json` requests exactly three permissions, each for a specific reason:
