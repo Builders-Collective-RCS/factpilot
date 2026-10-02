@@ -59,13 +59,14 @@ Results are written to `results.csv` and `hard_results.csv`, which are gitignore
 python run_eval.py --dry-run
 python run_eval.py --split dev --max-calls 14
 python run_eval.py --split holdout --max-calls 6
+python run_eval.py --split dev --repeats 3 --max-calls 42   # repeats count toward --max-calls
 ```
 
 Needs `testing/config.py` (copied from `config.example.py`). `run_*.json` outputs are gitignored.
 
 **v1 results:** dev 14/14, holdout 5/6 — small sample, a single run is noisy.
 
-**Cost:** roughly $0.25 per dev run and $0.10 per holdout run, mostly search queries.
+**Cost:** roughly $0.25 per dev run and $0.10 per holdout run, mostly search queries. Each run prints an estimated cost and logs it to `testing/spend_log.jsonl` (gitignored). The real balance is in AI Studio.
 
 ## Technical details
 

@@ -10,3 +10,4 @@ Thumbs.db
 skills-lock.json
 __pycache__/
 testing/run_*.json
+testing/spend_log.jsonl

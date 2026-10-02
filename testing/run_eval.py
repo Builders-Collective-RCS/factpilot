@@ -6,12 +6,16 @@ Usage (from the testing/ folder):
   python run_eval.py --split dev --max-calls 14     # a full dev run
   python run_eval.py --split holdout --max-calls 6  # final check only, never tune on this
 """
-import argparse, json, re, sys, time, datetime, collections
+import argparse, json, os, re, sys, time, datetime, collections
 import requests
 
 URL = "https://generativelanguage.googleapis.com/v1beta/interactions"
 MODEL = "gemini-3.5-flash-lite"
 LABELS = ["TRUE", "FALSE", "MISLEADING", "OPINION", "OUTDATED", "UNCLEAR"]
+
+# Rough price estimate only. Check the current Gemini pricing page; the real balance is in AI Studio.
+PRICE_IN, PRICE_OUT, PRICE_SEARCH = 0.30 / 1e6, 2.50 / 1e6, 14.0 / 1000
+SPEND_LOG = os.path.join(os.path.dirname(os.path.abspath(__file__)), "spend_log.jsonl")
 
 # Edit this prompt, then re-run the dev split to see if the score moves.
 PROMPT_TEMPLATE = """You are a careful fact-checker. Today's date is {today}.
@@ -96,6 +100,7 @@ def main():
     ap.add_argument("--max-calls", type=int, default=5, help="hard cap on API calls")
     ap.add_argument("--dry-run", action="store_true")
     ap.add_argument("--sleep", type=float, default=1.0, help="seconds between calls")
+    ap.add_argument("--repeats", type=int, default=1, help="run each case N times (counts toward --max-calls)")
     args = ap.parse_args()
 
     cases = json.load(open(args.cases))
@@ -103,20 +108,21 @@ def main():
         cases = [c for c in cases if c["split"] == args.split]
     if args.limit:
         cases = cases[:args.limit]
-    if len(cases) > args.max_calls:
-        print(f"{len(cases)} cases but --max-calls is {args.max_calls}; truncating.")
-        cases = cases[:args.max_calls]
+    jobs = [(c, k + 1) for c in cases for k in range(args.repeats)]
+    if len(jobs) > args.max_calls:
+        print(f"{len(jobs)} calls needed but --max-calls is {args.max_calls}; truncating.")
+        jobs = jobs[:args.max_calls]
 
     if args.dry_run:
         for c in cases:
             print("=" * 70, f"\n[{c['id']}] expected {c['expected_verdict']}\n")
             print(build_prompt(c))
-        print(f"\nDRY RUN: {len(cases)} calls would be made. No API calls sent.")
+        print(f"\nDRY RUN: {len(jobs)} calls would be made. No API calls sent.")
         return
 
     from config import GEMINI_API_KEY  # only needed for real runs
     results, calls = [], 0
-    for c in cases:
+    for c, rep in jobs:
         if calls >= args.max_calls:
             break
         calls += 1
@@ -126,7 +132,7 @@ def main():
         verdict = parsed["verdict"] if parsed else None
         ok_set = set([c["expected_verdict"]] + c.get("acceptable_verdicts", []))
         results.append({
-            "id": c["id"], "split": c["split"], "category": c["category"],
+            "id": c["id"], "repeat": rep, "split": c["split"], "category": c["category"],
             "claim": c["claim"], "expected": c["expected_verdict"],
             "acceptable": sorted(ok_set), "got": verdict, "correct": verdict in ok_set,
             "justification": (parsed or {}).get("justification"),
@@ -137,10 +143,11 @@ def main():
             "raw_text": text if not parsed else None,
             "error": None if status == 200 else json.dumps(data)[:500],
         })
-        print(f"{c['id']:16} expected {c['expected_verdict']:10} got {str(verdict):10} "
+        tag = f"#{rep}" if args.repeats > 1 else ""
+        print(f"{c['id'] + tag:18} expected {c['expected_verdict']:10} got {str(verdict):10} "
               f"{'OK' if results[-1]['correct'] else 'MISS'}  (http {status})")
         if status in (402, 429):
-            print("Stopping: quota/billing error. Check the spend cap before retrying.")
+            print("Stopping: quota/billing error. Check the spend cap in AI Studio before retrying.")
             break
         time.sleep(args.sleep)
 
@@ -151,6 +158,16 @@ def main():
     total = sum(v[0] for v in by.values())
     print(f"\nSCORE {total}/{len(results)}  " +
           "  ".join(f"{k}: {v[0]}/{v[1]}" for k, v in by.items()))
+
+    if args.repeats > 1:
+        per_case = collections.defaultdict(list)
+        for r in results:
+            per_case[r["id"]].append(r["got"])
+        unstable = {k: v for k, v in per_case.items() if len(set(v)) > 1}
+        print(f"Unstable cases (verdict changed between repeats): {len(unstable)}/{len(per_case)}")
+        for k, v in unstable.items():
+            print(f"  {k}: {v}")
+
     print(f"API calls made: {calls}")
     searches = sum(g.get("search_query_count", 0) for r in results
                    for g in (r.get("usage") or {}).get("grounding_tool_count", []))
@@ -158,8 +175,22 @@ def main():
     out_tok = sum((r.get("usage") or {}).get("total_output_tokens", 0) for r in results)
     print(f"Search queries: {searches}  prompt tokens (raw): {in_tok}  output tokens: {out_tok}")
 
+    est = in_tok * PRICE_IN + out_tok * PRICE_OUT + searches * PRICE_SEARCH
+    prior = 0.0
+    if os.path.exists(SPEND_LOG):
+        for line in open(SPEND_LOG):
+            try:
+                prior += json.loads(line).get("est_cost", 0)
+            except json.JSONDecodeError:
+                pass
+    with open(SPEND_LOG, "a") as f:
+        f.write(json.dumps({"time": datetime.datetime.now().isoformat(timespec="seconds"),
+                            "split": args.split, "calls": calls, "est_cost": round(est, 4)}) + "\n")
+    print(f"Estimated cost this run: ${est:.2f}   logged total since log started: ${prior + est:.2f}")
+    print("(Estimate only. The real balance is in AI Studio.)")
+
     out = f"run_{datetime.datetime.now():%Y%m%d_%H%M%S}.json"
-    json.dump({"model": MODEL, "split": args.split, "results": results},
+    json.dump({"model": MODEL, "split": args.split, "repeats": args.repeats, "results": results},
               open(out, "w"), indent=2)
     print("Saved", out)
 

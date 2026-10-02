@@ -50,5 +50,7 @@ The prototype is done: select text, right-click Fact Check, labeled verdict from
 - Any prompt change must be checked with the eval harness in `testing/` before merging.
 - Never use the holdout cases for tuning or as prompt examples.
 - Scripts that call the Gemini API must have a hard `max_calls` limit and log token usage and search-query counts. Never write unattended or endless loops.
-- Grounded requests are billed per search query. Do not add repeat runs or automated tuning loops unless the issue explicitly asks for them.
+- Grounded requests are billed per search query. A spending budget has been agreed with the team, so keep runs deliberate and check the real balance in AI Studio.
+- Repeat runs are allowed through `run_eval.py --repeats N`, always together with a `--max-calls` limit that covers the total number of calls (cases x repeats). `run_eval.py` prints an estimated cost for every run and appends it to the gitignored `testing/spend_log.jsonl`.
+- Do not add automated tuning loops or unattended runs unless the issue explicitly asks for them.
 - Never commit API keys or copyrighted article text.
