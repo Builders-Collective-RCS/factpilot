@@ -129,10 +129,39 @@ chrome.contextMenus.onClicked.addListener(async (info, tab) => {
       }
     );
 
-    const data = await response.json();
+    if (!response.ok) {
+      // The body is only logged for debugging; the user sees a status-based message.
+      let errorBody = null;
+      try {
+        errorBody = await response.json();
+      } catch (e) {
+        // Body was not JSON.
+      }
+      console.error("Gemini API error", response.status, errorBody);
+      if (response.status === 429) {
+        throw new Error("Rate limit or quota reached. Try again in a minute.");
+      }
+      if (response.status === 400 || response.status === 401 || response.status === 403) {
+        throw new Error("The API key was rejected. Check your key.");
+      }
+      throw new Error("Something went wrong (code " + response.status + ").");
+    }
 
-    const modelOutputStep = data.steps.find(step => step.type === "model_output");
-    const textBlock = modelOutputStep.content.find(block => block.type === "text");
+    let data = null;
+    try {
+      data = await response.json();
+    } catch (e) {
+      // Handled by the shape check below.
+    }
+
+    const steps = data && Array.isArray(data.steps) ? data.steps : [];
+    const modelOutputStep = steps.find(step => step.type === "model_output");
+    const textBlock = modelOutputStep && Array.isArray(modelOutputStep.content)
+      ? modelOutputStep.content.find(block => block.type === "text" && typeof block.text === "string")
+      : null;
+    if (!textBlock) {
+      throw new Error("Unexpected response from the fact-check service.");
+    }
     const answerText = textBlock.text;
 
     // annotations are optional: the model may answer without citing anything.
@@ -141,7 +170,7 @@ chrome.contextMenus.onClicked.addListener(async (info, tab) => {
       if (a.type === "url_citation" && a.title && !sources.includes(a.title)) sources.push(a.title);
     }
     const queries = [];
-    for (const step of data.steps) {
+    for (const step of steps) {
       if (step.type === "google_search_call") queries.push(...((step.arguments && step.arguments.queries) || []));
     }
 
@@ -156,5 +185,16 @@ chrome.contextMenus.onClicked.addListener(async (info, tab) => {
 
   } catch (error) {
     console.error("Fact check failed:", error);
+
+    // fetch() throws a TypeError on network failure. Other messages come from the Errors thrown above.
+    const userMessage = error instanceof TypeError
+      ? "Couldn't reach the fact-check service. Check your connection."
+      : error.message;
+
+    chrome.scripting.executeScript({
+      target: { tabId: tab.id },
+      func: (text) => alert(text),
+      args: [userMessage]
+    });
   }
 });
