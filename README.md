@@ -16,11 +16,12 @@ A Chrome extension that lets you select text on any webpage and get an AI-genera
 - [x] Gemini API call with search grounding
 - [x] Result displayed via `alert()`
 - [x] Prompt tested on 26 claims with `testing/test_prompt.py`; verdict labels TRUE / FALSE / MISLEADING / OPINION / OUTDATED / UNCLEAR
+- [x] Sources shown in the alert: up to 3 domains, or the search queries when the model gives no citations (citations are optional)
+- [x] Page title, URL and article text sent to the model (only when the page has real article paragraphs)
+- [x] Error handling with friendly messages
 
 **Not done:**
 - [ ] Proper UI beyond `alert()`
-- [ ] Displaying cited sources
-- [ ] Error handling / user feedback on failures
 - [ ] Support for multiple models
 
 ## Getting started
@@ -80,8 +81,8 @@ Needs `testing/config.py` (copied from `config.example.py`). `run_*.json` output
 ## Roadmap
 
 1. Evaluation harness (`testing/`): about 20 test cases built from articles (true, full lies, half-truths, misleading, outdated), each with an expected verdict and a handwritten justification. The model returns JSON `{verdict, justification}`. The script reports a score like 17/20, and a second model call grades the justification against the handwritten one. About 6 cases are held out and never used for tuning. — **Done, without the judge step** (justifications reviewed by hand; judge deferred until a budget is agreed).
-2. Improve the prompt against the harness: compare claim-only vs claim plus article text, and add a "what's missing" line. Keep only changes that raise the score, and check the holdout. — **Partly done (v1):** label definitions tightened. Claim-only vs claim plus article comparison still open.
-3. Show cited sources, taken from the `url_citation` annotations in the response, not from model-written text.
-4. Bring the winning prompt into the extension: send page title, URL and article text, and parse the JSON response.
+2. Improve the prompt against the harness: compare claim-only vs claim plus article text, and add a "what's missing" line. Keep only changes that raise the score, and check the holdout. — **Partly done (v1):** label definitions tightened. The claim-only vs claim plus article comparison is done: the article only helped context-dependent claims.
+3. Show cited sources, taken from the `url_citation` annotations in the response, not from model-written text. — **Done (simple form).**
+4. Bring the winning prompt into the extension: send page title, URL and article text, and parse the JSON response. — **Done.**
 5. Experiment: missing context and base rates. Every number must come from a cited source, and "no reliable data found" is an allowed answer. Build it only if the experiment finds real, citable numbers.
-6. Later: an in-page panel to replace `alert()`, error handling (no selection, rate limit, network failure, no sources), and an options page for the user's own API key. Before relying on user-supplied keys, verify whether free-tier keys can use Google Search grounding on Gemini 3.x models.
+6. Later: an in-page panel to replace `alert()`, a date detection fallback (`time[datetime]`, `meta name=date`, JSON-LD `datePublished`), a cap on very long selections, and an options page for the user's own API key. Before relying on user-supplied keys, verify whether free-tier keys can use Google Search grounding on Gemini 3.x models.
