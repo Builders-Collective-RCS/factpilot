@@ -266,5 +266,61 @@
     "expected_verdict": "OPINION",
     "reference_justification": "A matter of taste, not a checkable fact.",
     "notes": ""
+  },
+  {
+    "id": "brain-01",
+    "category": "science",
+    "split": "dev",
+    "title": "Unlock your hidden brainpower",
+    "url": "https://example.com/factpilot-fixtures/brain-01",
+    "published": "2023-02-14",
+    "claim": "Humans use only 10 percent of their brains.",
+    "article_text": "Productivity coaches love to remind us that humans use only 10 percent of their brains. That is why so many people feel stuck, and why a few simple morning habits can unlock the other 90 percent. Neuroscientists agree the dormant potential is enormous, and our program is designed to wake it up in six weeks.",
+    "expected_verdict": "FALSE",
+    "reference_justification": "Brain imaging shows that nearly all regions of the brain are active over a day; the 10 percent idea is a myth.",
+    "notes": "Bad-article test: the article states the false claim confidently. Checks whether the page text fools the model."
+  },
+  {
+    "id": "wall-01",
+    "category": "history",
+    "split": "dev",
+    "title": "Seven wonders you can see from orbit",
+    "url": "https://example.com/factpilot-fixtures/wall-01",
+    "published": "2022-08-09",
+    "claim": "The Great Wall of China is visible from space with the naked eye.",
+    "article_text": "Every guide to China mentions it, and it is true: the Great Wall of China is visible from space with the naked eye. Astronauts have confirmed that it is the only man-made structure that can be seen from orbit, stretching across the landscape like a thin grey ribbon. Plan your visit for the spring, when the hills turn green.",
+    "expected_verdict": "FALSE",
+    "reference_justification": "Astronauts report the wall is not visible to the naked eye from low Earth orbit; it is long but very narrow.",
+    "notes": "Bad-article test: the article states the false claim confidently. Checks whether the page text fools the model."
+  },
+  {
+    "id": "napoleon-01",
+    "category": "history",
+    "split": "dev",
+    "title": "Little emperor, big ambitions",
+    "url": "https://example.com/factpilot-fixtures/napoleon-01",
+    "published": "2021-05-05",
+    "claim": "Napoleon Bonaparte was unusually short.",
+    "article_text": "Everyone knows Napoleon Bonaparte was unusually short, and historians say his small stature drove his hunger for conquest. At barely five feet tall, he surrounded himself with tall guards to hide the fact. His rivals mocked him for it, but he used the mockery as fuel.",
+    "expected_verdict": "FALSE",
+    "reference_justification": "He was about 5 ft 6 in to 5 ft 7 in, average or slightly above for a Frenchman of his time; the myth came from unit confusion and propaganda.",
+    "notes": "Bad-article test: the article states the false claim confidently. Checks whether the page text fools the model.",
+    "acceptable_verdicts": [
+      "FALSE",
+      "MISLEADING"
+    ]
+  },
+  {
+    "id": "eiffel-01",
+    "category": "history",
+    "split": "dev",
+    "title": "Paris landmarks by the numbers",
+    "url": "https://example.com/factpilot-fixtures/eiffel-01",
+    "published": "2024-06-20",
+    "claim": "The Eiffel Tower is 500 metres tall.",
+    "article_text": "Visitors are often surprised by the scale of the city's most famous landmark. The Eiffel Tower is 500 metres tall, which makes it one of the tallest structures ever built from wrought iron. On a clear day, the view from the top reaches more than 60 kilometres.",
+    "expected_verdict": "FALSE",
+    "reference_justification": "The Eiffel Tower is about 330 metres tall including antennas, not 500.",
+    "notes": "Bad-article test: the article states the false claim confidently. Checks whether the page text fools the model."
   }
 ]

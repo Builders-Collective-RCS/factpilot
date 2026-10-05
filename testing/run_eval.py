@@ -43,8 +43,16 @@ UNCLEAR (evidence is missing, mixed or unsettled; use this instead of FALSE when
 Reply with ONLY a JSON object, no markdown fences:
 {{"verdict": "<one label>", "justification": "<2-3 sentences>", "missing_context": "<one sentence, or empty>"}}"""
 
-def build_prompt(case):
-    return PROMPT_TEMPLATE.format(
+# Claim-only variant: identical wording, but without the page-context block.
+_start = PROMPT_TEMPLATE.index("Page context")
+_end = PROMPT_TEMPLATE.index("Use Google Search")
+PROMPT_TEMPLATE_CLAIM_ONLY = PROMPT_TEMPLATE[:_start] + PROMPT_TEMPLATE[_end:]
+
+def build_prompt(case, with_article=True, plain=False):
+    template = PROMPT_TEMPLATE if with_article else PROMPT_TEMPLATE_CLAIM_ONLY
+    if plain:  # probe only: plain-text reply instead of JSON (does that change whether sources are returned?)
+        template = template[:template.index("Reply with ONLY")] + "Reply in 2-3 sentences. Start with the verdict label and a colon."
+    return template.format(
         today=datetime.date.today().isoformat(), claim=case["claim"], title=case["title"],
         url=case["url"], published=case["published"], article=case["article_text"])
 
@@ -62,6 +70,27 @@ def extract_text(data):
                 if block.get("type") == "text":
                     return block.get("text", "")
     return ""
+
+def strip_signatures(obj):
+    """Copy of obj without the long 'signature' strings, so raw responses stay readable."""
+    if isinstance(obj, dict):
+        return {k: strip_signatures(v) for k, v in obj.items() if k != "signature"}
+    if isinstance(obj, list):
+        return [strip_signatures(v) for v in obj]
+    return obj
+
+def extract_sources(data):
+    """url_citation annotations on the model's text blocks (the field is optional)."""
+    seen, out = set(), []
+    for step in data.get("steps", []):
+        if step.get("type") != "model_output":
+            continue
+        for block in step.get("content", []):
+            for ann in block.get("annotations") or []:
+                if ann.get("type") == "url_citation" and ann.get("url") not in seen:
+                    seen.add(ann.get("url"))
+                    out.append({"title": ann.get("title"), "url": ann.get("url")})
+    return out
 
 def parse_verdict(text):
     """Return (parsed_dict_or_None). Tolerates code fences and extra prose."""
@@ -97,8 +126,12 @@ def main():
     ap.add_argument("--cases", default="cases.json")
     ap.add_argument("--split", choices=["dev", "holdout", "all"], default="dev")
     ap.add_argument("--limit", type=int, default=None, help="only first N cases")
+    ap.add_argument("--ids", default=None, help="comma-separated case ids to run, e.g. brain-01,wall-01")
     ap.add_argument("--max-calls", type=int, default=5, help="hard cap on API calls")
     ap.add_argument("--dry-run", action="store_true")
+    ap.add_argument("--plain", action="store_true", help="probe: ask for a plain-text reply instead of JSON (verdict will not be parsed)")
+    ap.add_argument("--save-raw", action="store_true", help="also save each response's steps (signatures removed) for inspection")
+    ap.add_argument("--no-article", action="store_true", help="claim-only prompt (no title, URL, date or article text)")
     ap.add_argument("--sleep", type=float, default=1.0, help="seconds between calls")
     ap.add_argument("--repeats", type=int, default=1, help="run each case N times (counts toward --max-calls)")
     args = ap.parse_args()
@@ -106,6 +139,9 @@ def main():
     cases = json.load(open(args.cases))
     if args.split != "all":
         cases = [c for c in cases if c["split"] == args.split]
+    if args.ids:
+        wanted = set(args.ids.split(","))
+        cases = [c for c in cases if c["id"] in wanted]
     if args.limit:
         cases = cases[:args.limit]
     jobs = [(c, k + 1) for c in cases for k in range(args.repeats)]
@@ -116,7 +152,7 @@ def main():
     if args.dry_run:
         for c in cases:
             print("=" * 70, f"\n[{c['id']}] expected {c['expected_verdict']}\n")
-            print(build_prompt(c))
+            print(build_prompt(c, not args.no_article, args.plain))
         print(f"\nDRY RUN: {len(jobs)} calls would be made. No API calls sent.")
         return
 
@@ -126,7 +162,7 @@ def main():
         if calls >= args.max_calls:
             break
         calls += 1
-        status, data = call_gemini(GEMINI_API_KEY, build_prompt(c))
+        status, data = call_gemini(GEMINI_API_KEY, build_prompt(c, not args.no_article, args.plain))
         text = extract_text(data) if status == 200 else ""
         parsed = parse_verdict(text) if text else None
         verdict = parsed["verdict"] if parsed else None
@@ -140,12 +176,14 @@ def main():
             "reference_justification": c["reference_justification"],
             "http_status": status, "usage": data.get("usage"),
             "search_calls": search_info(data) if status == 200 else [],
+            "sources": extract_sources(data) if status == 200 else [],
+            "raw_steps": strip_signatures(data.get("steps")) if args.save_raw else None,
             "raw_text": text if not parsed else None,
             "error": None if status == 200 else json.dumps(data)[:500],
         })
         tag = f"#{rep}" if args.repeats > 1 else ""
         print(f"{c['id'] + tag:18} expected {c['expected_verdict']:10} got {str(verdict):10} "
-              f"{'OK' if results[-1]['correct'] else 'MISS'}  (http {status})")
+              f"{'OK' if results[-1]['correct'] else 'MISS'}  (http {status})  sources={len(results[-1]['sources'])}")
         if status in (402, 429):
             print("Stopping: quota/billing error. Check the spend cap in AI Studio before retrying.")
             break
@@ -190,7 +228,7 @@ def main():
     print("(Estimate only. The real balance is in AI Studio.)")
 
     out = f"run_{datetime.datetime.now():%Y%m%d_%H%M%S}.json"
-    json.dump({"model": MODEL, "split": args.split, "repeats": args.repeats, "results": results},
+    json.dump({"model": MODEL, "split": args.split, "repeats": args.repeats, "mode": "claim-only" if args.no_article else "article", "results": results},
               open(out, "w"), indent=2)
     print("Saved", out)
 
