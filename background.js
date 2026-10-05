@@ -16,11 +16,23 @@ function readPage() {
   if (text.length < 200) {
     text = "";
   }
-  const meta = document.querySelector('meta[property="article:published_time"]');
+  const dateEl = document.querySelector('meta[property="article:published_time"]')
+    || document.querySelector("time[datetime]")
+    || document.querySelector('meta[name="date"]');
+  let published = dateEl ? (dateEl.content || dateEl.getAttribute("datetime")) : null;
+  if (!published) {
+    for (const script of document.querySelectorAll('script[type="application/ld+json"]')) {
+      const match = script.textContent.match(/"datePublished"\s*:\s*"([^"]+)"/);
+      if (match) {
+        published = match[1];
+        break;
+      }
+    }
+  }
   return {
     title: document.title,
     url: location.href,
-    published: meta ? meta.content : "unknown",
+    published: published || "unknown",
     text: text.slice(0, 6000)
   };
 }
@@ -105,14 +117,14 @@ chrome.runtime.onInstalled.addListener(() => {
 // Fires when the user clicks our menu item. For Milestone 1 we only log the
 // selected text; fact-checking logic comes in a later milestone.
 chrome.contextMenus.onClicked.addListener(async (info, tab) => {
-  const [injection] = await chrome.scripting.executeScript({
-    target: { tabId: tab.id },
-    func: readPage
-  });
-  const page = injection.result;
-  const prompt = buildPrompt(info.selectionText, page);
-
   try {
+    const [injection] = await chrome.scripting.executeScript({
+      target: { tabId: tab.id },
+      func: readPage
+    });
+    const page = injection.result;
+    const prompt = buildPrompt(info.selectionText, page);
+
     const response = await fetch(
       "https://generativelanguage.googleapis.com/v1beta/interactions",
       {
@@ -191,10 +203,15 @@ chrome.contextMenus.onClicked.addListener(async (info, tab) => {
       ? "Couldn't reach the fact-check service. Check your connection."
       : error.message;
 
-    chrome.scripting.executeScript({
-      target: { tabId: tab.id },
-      func: (text) => alert(text),
-      args: [userMessage]
-    });
+    // Pages that block injection (like chrome://extensions) can't show the alert either; ignore that.
+    try {
+      await chrome.scripting.executeScript({
+        target: { tabId: tab.id },
+        func: (text) => alert(text),
+        args: [userMessage]
+      });
+    } catch (e) {
+      // Nothing more we can do on this page.
+    }
   }
 });
