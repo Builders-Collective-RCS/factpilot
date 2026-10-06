@@ -1,6 +1,6 @@
 # FactPilot — Agent Instructions
 
-FactPilot is a **prototype** Chrome extension (Manifest V3) that lets users select text on any webpage, right-click, and get an AI fact-check verdict via a browser `alert()`. See `README.md` for the full project overview, setup steps, and Roadmap.
+FactPilot is a **prototype** Chrome extension (Manifest V3) that lets users select text on any webpage, right-click, and get an AI fact-check verdict in an on-page card. See `README.md` for the full project overview, setup steps, and Roadmap.
 
 ## Project philosophy — read this first
 
@@ -45,7 +45,7 @@ Don't add broader permissions than a task actually requires.
 
 ## Current status
 
-The prototype is done: select text, right-click Fact Check, labeled verdict from Gemini with Google Search grounding, shown in an `alert()`. The evaluation harness and prompt v1 (Roadmap items 1-2 in `README.md`) are done. The prompt (page title, URL and article text sent to the model, JSON response parsed), sources and error handling are now in the extension (Roadmap items 3-4). Next are the date fallback and a cap on long selections, then the in-page panel to replace `alert()` (Roadmap item 6). See the "Status" and "Roadmap" sections in `README.md` for the full order of what's built versus what's still open. Keep `README.md` in sync if you complete a Roadmap item.
+The prototype is done: select text, right-click Fact Check, labeled verdict from Gemini with Google Search grounding, shown in an on-page card built with a Shadow DOM. Error messages and answers that can't be parsed into a verdict still use `alert()`. The evaluation harness and prompt v1 (Roadmap items 1-2 in `README.md`) are done. The prompt (page title, URL and article text sent to the model, JSON response parsed), sources and error handling are now in the extension (Roadmap items 3-4). The date fallback, the cap on long selections and a simple in-page panel are done. What remains in Roadmap item 6: clickable sources, closing with Escape, an options page for the user's own API key, and a decision about how much page text to send, since pages can be logged-in or private. See the "Status" and "Roadmap" sections in `README.md` for the full order of what's built versus what's still open. Keep `README.md` in sync if you complete a Roadmap item.
 
 ## Evaluation and cost rules
 

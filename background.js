@@ -197,19 +197,6 @@ function parseVerdict(text) {
   return obj;
 }
 
-function formatResult(result, sources, queries) {
-  let out = result.verdict + "\n\n" + (result.justification || "");
-  if (result.missing_context && result.missing_context.trim()) {
-    out += "\n\nMissing context: " + result.missing_context;
-  }
-  if (sources.length) {
-    out += "\n\nSources: " + sources.slice(0, 3).join(", ");
-  } else if (queries.length) {
-    out += "\n\nSearched for: " + queries.join("; ");
-  }
-  return out;
-}
-
 chrome.runtime.onInstalled.addListener(() => {
   chrome.contextMenus.removeAll(() => {
     chrome.contextMenus.create({

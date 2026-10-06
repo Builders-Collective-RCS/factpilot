@@ -7,21 +7,20 @@ A Chrome extension that lets you select text on any webpage and get an AI-genera
 1. Select text on any webpage
 2. Right-click and choose "Fact Check"
 3. The selected text is sent to Gemini (which runs a real Google Search behind the scenes)
-4. The verdict is shown via `alert()`
+4. The verdict is shown in an on-page card
 
 ## Status
 
 **Done:**
 - [x] Context menu integration (Manifest V3)
 - [x] Gemini API call with search grounding
-- [x] Result displayed via `alert()`
+- [x] Result shown in an on-page card
 - [x] Prompt tested on 26 claims with `testing/test_prompt.py`; verdict labels TRUE / FALSE / MISLEADING / OPINION / OUTDATED / UNCLEAR
-- [x] Sources shown in the alert: up to 3 domains, or the search queries when the model gives no citations (citations are optional)
+- [x] Sources shown in the card: up to 3 domains, or the search queries when the model gives no citations (citations are optional)
 - [x] Page title, URL and article text sent to the model (only when the page has real article paragraphs)
 - [x] Error handling with friendly messages
 
 **Not done:**
-- [ ] Proper UI beyond `alert()`
 - [ ] Support for multiple models
 
 ## Getting started
@@ -85,4 +84,4 @@ Needs `testing/config.py` (copied from `config.example.py`). `run_*.json` output
 3. Show cited sources, taken from the `url_citation` annotations in the response, not from model-written text. — **Done (simple form).**
 4. Bring the winning prompt into the extension: send page title, URL and article text, and parse the JSON response. — **Done.**
 5. Experiment: missing context and base rates. Every number must come from a cited source, and "no reliable data found" is an allowed answer. Build it only if the experiment finds real, citable numbers.
-6. Later: an in-page panel to replace `alert()`, a date detection fallback (`time[datetime]`, `meta name=date`, JSON-LD `datePublished`), a cap on very long selections, and an options page for the user's own API key. Before relying on user-supplied keys, verify whether free-tier keys can use Google Search grounding on Gemini 3.x models.
+6. Later: the in-page panel is done as a simple version. Remaining: clickable sources, closing with Escape, an options page for the user's own API key, and a decision about how much page text to send, since pages can be logged-in or private. Before relying on user-supplied keys, verify whether free-tier keys can use Google Search grounding on Gemini 3.x models.
