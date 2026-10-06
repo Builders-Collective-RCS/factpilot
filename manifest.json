@@ -4,6 +4,7 @@
   "version": "0.1.0",
   "description": "Prototype: right-click selected text to fact-check it.",
   "permissions": ["contextMenus", "scripting", "activeTab"],
+  "host_permissions": ["https://factpilot-proxy.factpilot.workers.dev/*"],
   "background": {
     "service_worker": "background.js"
   }
