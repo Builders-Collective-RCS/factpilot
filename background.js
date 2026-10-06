@@ -37,6 +37,111 @@ function readPage() {
   };
 }
 
+// This function also runs INSIDE the web page, so it must not use anything defined elsewhere in this file.
+function showPanel(data) {
+  const existing = document.getElementById("factpilot-host");
+  if (existing) existing.remove();
+
+  const host = document.createElement("div");
+  host.id = "factpilot-host";
+  document.documentElement.appendChild(host);
+  const shadow = host.attachShadow({ mode: "closed" });
+
+  const style = document.createElement("style");
+  style.textContent = `
+    :host { all: initial; }
+    .card {
+      position: fixed;
+      top: 16px;
+      right: 16px;
+      width: 340px;
+      max-height: 80vh;
+      overflow: auto;
+      z-index: 2147483647;
+      box-sizing: border-box;
+      padding: 14px 16px;
+      background: #ffffff;
+      color: #1f2328;
+      font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif;
+      border: 1px solid #d0d7de;
+      border-radius: 12px;
+      box-shadow: 0 8px 28px rgba(0, 0, 0, 0.28);
+    }
+    .badge {
+      display: inline-block;
+      padding: 2px 10px;
+      border-radius: 999px;
+      color: #ffffff;
+      font-weight: 700;
+      font-size: 13px;
+      letter-spacing: 0.02em;
+    }
+    p { margin: 10px 0 0; color: #1f2328; }
+    .close {
+      position: absolute;
+      top: 6px;
+      right: 8px;
+      padding: 0 6px;
+      border: none;
+      background: transparent;
+      color: #57606a;
+      font: 20px/1.2 system-ui, sans-serif;
+      cursor: pointer;
+    }
+    .close:hover { color: #1f2328; }
+  `;
+  shadow.appendChild(style);
+
+  const colors = {
+    TRUE: "#1a7f37",
+    FALSE: "#cf222e",
+    MISLEADING: "#bc4c00",
+    OUTDATED: "#bc4c00",
+    UNCLEAR: "#57606a",
+    OPINION: "#0969da"
+  };
+
+  const card = document.createElement("div");
+  card.className = "card";
+
+  const close = document.createElement("button");
+  close.className = "close";
+  close.setAttribute("aria-label", "Close");
+  close.textContent = "×";
+  close.addEventListener("click", () => host.remove());
+  card.appendChild(close);
+
+  const badge = document.createElement("span");
+  badge.className = "badge";
+  badge.style.background = colors[data.verdict] || "#57606a";
+  badge.textContent = data.verdict;
+  card.appendChild(badge);
+
+  // Text is always set with textContent / text nodes, never innerHTML: it comes from a model and from web pages.
+  const addLine = (label, value) => {
+    const p = document.createElement("p");
+    if (label) {
+      const strong = document.createElement("strong");
+      strong.textContent = label;
+      p.appendChild(strong);
+    }
+    p.appendChild(document.createTextNode(value));
+    card.appendChild(p);
+  };
+
+  addLine("", data.justification);
+  if (data.missing_context && data.missing_context.trim()) {
+    addLine("Missing context: ", data.missing_context);
+  }
+  if (data.sources.length) {
+    addLine("Sources: ", data.sources.slice(0, 3).join(", "));
+  } else if (data.queries.length) {
+    addLine("Searched for: ", data.queries.join("; "));
+  }
+
+  shadow.appendChild(card);
+}
+
 function buildPrompt(claim, page) {
   const today = new Date().toISOString().slice(0, 10);
   const shortClaim = claim.length > 500 ? claim.slice(0, 500) + " [selection truncated]" : claim;
@@ -188,13 +293,26 @@ chrome.contextMenus.onClicked.addListener(async (info, tab) => {
     }
 
     const result = parseVerdict(answerText);
-    const message = result && result.verdict ? formatResult(result, sources, queries) : answerText;
 
-    chrome.scripting.executeScript({
-      target: { tabId: tab.id },
-      func: (text) => alert(text),
-      args: [message]
-    });
+    if (result && result.verdict) {
+      chrome.scripting.executeScript({
+        target: { tabId: tab.id },
+        func: showPanel,
+        args: [{
+          verdict: result.verdict,
+          justification: result.justification || "",
+          missing_context: result.missing_context || "",
+          sources: sources.slice(0, 3),
+          queries
+        }]
+      });
+    } else {
+      chrome.scripting.executeScript({
+        target: { tabId: tab.id },
+        func: (text) => alert(text),
+        args: [answerText]
+      });
+    }
 
   } catch (error) {
     console.error("Fact check failed:", error);
