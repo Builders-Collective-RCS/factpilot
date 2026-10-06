@@ -89,6 +89,9 @@ function showPanel(data) {
       cursor: pointer;
     }
     .close:hover { color: #1f2328; }
+    a { color: #0969da; text-decoration: underline; cursor: pointer; }
+    a:hover { color: #0550ae; }
+    a:focus-visible { outline: 2px solid #0969da; outline-offset: 2px; border-radius: 2px; }
   `;
   shadow.appendChild(style);
 
@@ -134,7 +137,32 @@ function showPanel(data) {
     addLine("Missing context: ", data.missing_context);
   }
   if (data.sources.length) {
-    addLine("Sources: ", data.sources.slice(0, 3).join(", "));
+    const p = document.createElement("p");
+    const label = document.createElement("strong");
+    label.textContent = "Sources: ";
+    p.appendChild(label);
+    data.sources.slice(0, 3).forEach((source, i) => {
+      if (i > 0) p.appendChild(document.createTextNode(" · "));
+      // Only https links become clickable; anything else (javascript:, http:, garbage) stays plain text.
+      let safeUrl = null;
+      try {
+        const parsed = new URL(source.url);
+        if (parsed.protocol === "https:") safeUrl = parsed.href;
+      } catch (e) {
+        // Not a valid URL.
+      }
+      if (safeUrl) {
+        const link = document.createElement("a");
+        link.href = safeUrl;
+        link.textContent = source.title;
+        link.target = "_blank";
+        link.rel = "noopener noreferrer";
+        p.appendChild(link);
+      } else {
+        p.appendChild(document.createTextNode(source.title));
+      }
+    });
+    card.appendChild(p);
   } else if (data.queries.length) {
     addLine("Searched for: ", data.queries.join("; "));
   }
@@ -272,7 +300,14 @@ chrome.contextMenus.onClicked.addListener(async (info, tab) => {
     // annotations are optional: the model may answer without citing anything.
     const sources = [];
     for (const a of textBlock.annotations || []) {
-      if (a.type === "url_citation" && a.title && !sources.includes(a.title)) sources.push(a.title);
+      if (
+        a.type === "url_citation" &&
+        typeof a.title === "string" && a.title &&
+        typeof a.url === "string" && a.url &&
+        !sources.some(s => s.title === a.title)
+      ) {
+        sources.push({ title: a.title, url: a.url });
+      }
     }
     const queries = [];
     for (const step of steps) {
