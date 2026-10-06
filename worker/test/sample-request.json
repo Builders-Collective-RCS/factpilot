@@ -1,0 +1,9 @@
+{
+  "claim": "Mount Everest is the highest mountain above sea level.",
+  "page": {
+    "title": "Mountains of the world - sample page",
+    "url": "https://example.com/mountains",
+    "published": "2024-01-15",
+    "text": "This sample page is written only for testing the FactPilot proxy. It lists some well-known mountains and describes how climbers and geographers measure their height above sea level. Mount Everest, in the Himalayas on the border of Nepal and China, is usually named as the highest mountain on Earth when height is measured from sea level. Other ranges, such as the Andes and the Alps, are also popular with hikers."
+  }
+}
