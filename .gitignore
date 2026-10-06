@@ -11,3 +11,6 @@ skills-lock.json
 __pycache__/
 testing/run_*.json
 testing/spend_log.jsonl
+worker/.dev.vars
+worker/node_modules
+worker/.wrangler
