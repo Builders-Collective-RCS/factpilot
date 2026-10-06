@@ -33,7 +33,7 @@ function readPage() {
     title: document.title,
     url: location.href,
     published: published || "unknown",
-    text: text.slice(0, 6000)
+    text: text.slice(0, 10000)
   };
 }
 
@@ -175,11 +175,11 @@ function showPanel(data) {
 // The Worker holds the Gemini key and does the fact-checking. FACTPILOT_URL and
 // FACTPILOT_SECRET come from config.js (loaded by importScripts at the top).
 
-// Cut a long selection to 500 characters and say so, so the model knows the text was
+// Cut a long selection to 2,000 characters and say so, so the model knows the text was
 // shortened. This adds at most 22 characters (" [selection truncated]"), so the
-// result stays under the Worker's 600-character limit for claims.
+// result stays under the Worker's 2,100-character limit for claims.
 function prepareClaim(claim) {
-  return claim.length > 500 ? claim.slice(0, 500) + " [selection truncated]" : claim;
+  return claim.length > 2000 ? claim.slice(0, 2000) + " [selection truncated]" : claim;
 }
 
 // Cut each page field to the Worker's size limits (it answers 400 for anything longer).
@@ -191,7 +191,7 @@ function trimPage(page) {
     title: cut(p.title, 300),
     url: cut(p.url, 2000),
     published: cut(p.published, 100),
-    text: cut(p.text, 6000)
+    text: cut(p.text, 10000)
   };
 }
 

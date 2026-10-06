@@ -24,14 +24,13 @@ const RATE_LIMIT_FALLBACK_KEY = "no-ip";
 // Size limits. "Characters" means JavaScript string length, the same unit that
 // slice() uses in the extension. Values over a limit are rejected, never truncated.
 //
-// Largest whole request body. The biggest normal body is about 9,000 characters
-// (see below), so 20,000 bytes is generous for Latin-script pages. Note that UTF-8
-// uses 3-4 bytes per CJK or emoji character, so a page whose 6,000 characters of text
-// are all CJK, plus a long claim, can come close to or pass 20,000 bytes and be
-// rejected with 413. Raise this number if that matters.
-const MAX_BODY_BYTES = 20000;
-const MAX_CLAIM_CHARS = 600; // the extension cuts claims to 500 and adds " [selection truncated]" (522 in all)
-const MAX_TEXT_CHARS = 6000; // the extension cuts the article text to 6,000 characters
+// Largest whole request body. The field limits below add up to at most about 14,500
+// characters (claim + text + title + url + published). UTF-8 uses up to 4 bytes per
+// character (CJK, emoji), so even the worst case is about 58,000 bytes, which fits
+// under 64,000.
+const MAX_BODY_BYTES = 64000;
+const MAX_CLAIM_CHARS = 2100; // 2,000 characters plus the 22-character " [selection truncated]" note, rounded up
+const MAX_TEXT_CHARS = 10000; // article text; keep the extension's cut (readPage and trimPage) in step with this number
 const MAX_TITLE_CHARS = 300; // page titles are normally under 100; 300 is generous
 const MAX_URL_CHARS = 2000; // a common practical ceiling for URL length
 const MAX_PUBLISHED_CHARS = 100; // an ISO date-time is about 25; this allows other date formats
