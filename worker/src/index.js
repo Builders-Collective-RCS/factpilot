@@ -15,6 +15,27 @@ const MAX_OUTPUT_TOKENS = 1024;
 
 const VERDICTS = ["TRUE", "FALSE", "MISLEADING", "OUTDATED", "UNCLEAR", "OPINION", "NOT_CHECKABLE"];
 
+// ---- Guardrails -------------------------------------------------------------
+// The rate limit itself (3 requests per 60 seconds) is set in wrangler.jsonc under
+// "ratelimits". Everyone who has no CF-Connecting-IP header (for example local
+// `wrangler dev`) shares this one bucket.
+const RATE_LIMIT_FALLBACK_KEY = "no-ip";
+
+// Size limits. "Characters" means JavaScript string length, the same unit that
+// slice() uses in the extension. Values over a limit are rejected, never truncated.
+//
+// Largest whole request body. The biggest normal body is about 9,000 characters
+// (see below), so 20,000 bytes is generous for Latin-script pages. Note that UTF-8
+// uses 3-4 bytes per CJK or emoji character, so a page whose 6,000 characters of text
+// are all CJK, plus a long claim, can come close to or pass 20,000 bytes and be
+// rejected with 413. Raise this number if that matters.
+const MAX_BODY_BYTES = 20000;
+const MAX_CLAIM_CHARS = 600; // the extension cuts claims to 500 and adds " [selection truncated]" (522 in all)
+const MAX_TEXT_CHARS = 6000; // the extension cuts the article text to 6,000 characters
+const MAX_TITLE_CHARS = 300; // page titles are normally under 100; 300 is generous
+const MAX_URL_CHARS = 2000; // a common practical ceiling for URL length
+const MAX_PUBLISHED_CHARS = 100; // an ISO date-time is about 25; this allows other date formats
+
 // JSON Schema for structured output: Gemini must reply with a JSON object of this shape.
 const RESPONSE_SCHEMA = {
   type: "object",
@@ -41,30 +62,85 @@ function asString(value) {
   return typeof value === "string" ? value : "";
 }
 
+// Results that readRequestBody can return when the body is not acceptable.
+const TOO_LARGE = { ok: false, status: 413, error: "too large" };
+const BAD_REQUEST = { ok: false, status: 400, error: "bad request" };
+
+// Read the request body as text, but give up if it is bigger than MAX_BODY_BYTES.
+// Returns the text, or null if it is too large. Reading it as a stream (chunks of
+// bytes) lets us stop early instead of loading a huge upload into memory.
+async function readBodyText(request) {
+  if (!request.body) return "";
+  const reader = request.body.getReader();
+  const chunks = [];
+  let total = 0;
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    total += value.byteLength;
+    if (total > MAX_BODY_BYTES) {
+      await reader.cancel(); // stop downloading the rest
+      return null;
+    }
+    chunks.push(value);
+  }
+  // Join the chunks into one byte array and decode it as UTF-8 text.
+  const bytes = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return new TextDecoder().decode(bytes);
+}
+
 // Read and validate the request body: { claim: string, page: { title, url, published, text } }.
-// Returns { claim, page }, or null if the body is not usable.
+// Returns { ok: true, input: { claim, page } }, or { ok: false, status, error } to send back.
 async function readRequestBody(request) {
+  // Cheap check first: reject by the declared size without reading anything.
+  // Number(null) is 0 and Number("abc") is NaN; neither is > MAX_BODY_BYTES, so a
+  // missing or bad header falls through to the real check in readBodyText().
+  if (Number(request.headers.get("Content-Length")) > MAX_BODY_BYTES) {
+    return TOO_LARGE;
+  }
+
+  const text = await readBodyText(request);
+  if (text === null) {
+    return TOO_LARGE;
+  }
+
   let body;
   try {
-    // request.json() is like json.loads(body); it throws if the body is not valid JSON.
-    body = await request.json();
+    body = JSON.parse(text); // like json.loads; throws if the text is not valid JSON
   } catch {
     // "catch {" with no variable is allowed when we don't need the error.
-    return null;
+    return BAD_REQUEST;
   }
   if (!body || typeof body !== "object" || typeof body.claim !== "string" || !body.claim.trim()) {
-    return null;
+    return BAD_REQUEST;
   }
-  const page = body.page && typeof body.page === "object" ? body.page : {};
-  return {
-    claim: body.claim,
-    page: {
-      title: asString(page.title),
-      url: asString(page.url),
-      published: asString(page.published),
-      text: asString(page.text),
-    },
+  if (body.claim.length > MAX_CLAIM_CHARS) {
+    return BAD_REQUEST;
+  }
+
+  // Missing or non-string page fields become "". Values over the limits are rejected.
+  const source = body.page && typeof body.page === "object" ? body.page : {};
+  const page = {
+    title: asString(source.title),
+    url: asString(source.url),
+    published: asString(source.published),
+    text: asString(source.text),
   };
+  if (
+    page.title.length > MAX_TITLE_CHARS ||
+    page.url.length > MAX_URL_CHARS ||
+    page.published.length > MAX_PUBLISHED_CHARS ||
+    page.text.length > MAX_TEXT_CHARS
+  ) {
+    return BAD_REQUEST;
+  }
+
+  return { ok: true, input: { claim: body.claim, page } };
 }
 
 // Send the claim to Gemini. Returns { status, data }:
@@ -192,10 +268,23 @@ export default {
       return jsonResponse({ error: "method not allowed" }, 405, { Allow: "POST" });
     }
 
-    const input = await readRequestBody(request);
-    if (!input) {
-      return jsonResponse({ error: "bad request" }, 400);
+    // Rate limit, before the body is read, so malformed or oversized requests count
+    // too. The key is the caller's IP address (Cloudflare puts it in CF-Connecting-IP).
+    // The limit (3 per 60 seconds) is set in wrangler.jsonc. It is counted per
+    // Cloudflare location and is approximate and eventually consistent, so treat it as
+    // a brake, not a precise counter.
+    const key = request.headers.get("CF-Connecting-IP") || RATE_LIMIT_FALLBACK_KEY;
+    const { success } = await env.RATE_LIMITER.limit({ key });
+    if (!success) {
+      return jsonResponse({ error: "rate limited" }, 429);
     }
+
+    // Size and field limits are enforced while reading the body.
+    const parsed = await readRequestBody(request);
+    if (!parsed.ok) {
+      return jsonResponse({ error: parsed.error }, parsed.status);
+    }
+    const input = parsed.input;
 
     // A server setup problem, reported to the caller as the same generic upstream error.
     if (!env.GEMINI_API_KEY) {
