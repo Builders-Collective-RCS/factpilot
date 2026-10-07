@@ -91,18 +91,18 @@ Results are written to `results.csv` and `hard_results.csv`, which are gitignore
 
 ## Testing
 
-`testing/cases.json` holds 20 cases (14 dev, 6 holdout). `testing/run_eval.py` runs them against Gemini directly (not through the Worker), using its own copy of the prompt (`PROMPT_TEMPLATE`):
+`testing/cases.json` holds 24 cases (18 dev, 6 holdout). `testing/run_eval.py` runs them against Gemini directly (not through the Worker), using its own copy of the prompt (`PROMPT_TEMPLATE`):
 
 ```
 python run_eval.py --dry-run
-python run_eval.py --split dev --max-calls 14
+python run_eval.py --split dev --max-calls 18
 python run_eval.py --split holdout --max-calls 6
-python run_eval.py --split dev --repeats 3 --max-calls 42   # repeats count toward --max-calls
+python run_eval.py --split dev --repeats 3 --max-calls 54   # repeats count toward --max-calls (3 x 18)
 ```
 
 Needs `testing/config.py` (copied from `config.example.py`). `run_*.json` outputs are gitignored.
 
-**v1 results:** dev 14/14, holdout 5/6 — small sample, a single run is noisy.
+**v1 results** (on the original 14 dev cases and 6 holdout cases; the dev set now has 18): dev 14/14, holdout 5/6 — small sample, a single run is noisy.
 
 Each run prints an estimated cost and logs it to `testing/spend_log.jsonl` (gitignored). The real balance is in AI Studio.
 
