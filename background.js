@@ -92,6 +92,24 @@ function showPanel(data) {
     a { color: #0969da; text-decoration: underline; cursor: pointer; }
     a:hover { color: #0550ae; }
     a:focus-visible { outline: 2px solid #0969da; outline-offset: 2px; border-radius: 2px; }
+
+    /* "loading" state: a spinner (a circle whose top border is a different colour) next to a short text. */
+    .loading { display: flex; align-items: center; gap: 10px; padding-right: 24px; }
+    .spinner {
+      flex: none;
+      width: 18px;
+      height: 18px;
+      box-sizing: border-box;
+      border: 3px solid #d0d7de;
+      border-top-color: #0969da;
+      border-radius: 50%;
+      animation: factpilot-spin 0.8s linear infinite;
+    }
+    @keyframes factpilot-spin { to { transform: rotate(360deg); } }
+    /* For people who ask their system to reduce motion: no spinning, just a still ring. */
+    @media (prefers-reduced-motion: reduce) {
+      .spinner { animation: none; border-color: #0969da; }
+    }
   `;
   shadow.appendChild(style);
 
@@ -115,10 +133,34 @@ function showPanel(data) {
   close.addEventListener("click", () => host.remove());
   card.appendChild(close);
 
+  // data.state is "loading", "error" or "result". "loading" shows a spinner and stops here.
+  // role="status" with aria-live="polite" makes screen readers announce the text
+  // without interrupting what they are reading.
+  if (data.state === "loading") {
+    card.setAttribute("role", "status");
+    card.setAttribute("aria-live", "polite");
+    const row = document.createElement("div");
+    row.className = "loading";
+    const spinner = document.createElement("span");
+    spinner.className = "spinner";
+    const label = document.createElement("span");
+    label.textContent = "Checking…";
+    row.appendChild(spinner);
+    row.appendChild(label);
+    card.appendChild(row);
+    shadow.appendChild(card);
+    return;
+  }
+
   const badge = document.createElement("span");
   badge.className = "badge";
-  badge.style.background = colors[data.verdict] || "#57606a";
-  badge.textContent = data.verdict === "NOT_CHECKABLE" ? "CAN'T CHECK" : data.verdict;
+  if (data.state === "error") {
+    badge.style.background = "#57606a";
+    badge.textContent = "COULDN'T CHECK";
+  } else {
+    badge.style.background = colors[data.verdict] || "#57606a";
+    badge.textContent = data.verdict === "NOT_CHECKABLE" ? "CAN'T CHECK" : data.verdict;
+  }
   card.appendChild(badge);
 
   // Text is always set with textContent / text nodes, never innerHTML: it comes from a model and from web pages.
@@ -132,6 +174,15 @@ function showPanel(data) {
     p.appendChild(document.createTextNode(value));
     card.appendChild(p);
   };
+
+  // "error" state: show the message and stop. role="alert" makes screen readers announce
+  // it straight away. Anything else is the "result" state and continues below.
+  if (data.state === "error") {
+    card.setAttribute("role", "alert");
+    addLine("", data.message);
+    shadow.appendChild(card);
+    return;
+  }
 
   addLine("", data.justification);
   if (data.missing_context && data.missing_context.trim()) {
@@ -245,11 +296,42 @@ chrome.runtime.onInstalled.addListener(() => {
   });
 });
 
-// Fires when the user clicks our menu item: read the page, ask the Worker to
-// fact-check the selection, and show the result as a card on the page.
+// How long to wait for the Worker before giving up. Chrome stops an extension service
+// worker when a fetch() takes more than 30 seconds to get a reply, so keep this
+// below 30,000 or the timeout could never fire.
+const CHECK_TIMEOUT_MS = 25000;
+
+// Every click gets the next number from this counter. latestRequest remembers, for each
+// tab, the number of the newest check. A Map is like a Python dict: here it maps
+// tab id -> request number. (Global variables are lost if Chrome restarts the service
+// worker, which is fine here: a restart also drops any check that was still running.)
+let nextRequestId = 0;
+const latestRequest = new Map();
+
+// Fires when the user clicks our menu item: show a spinner card, read the page, ask the
+// Worker to fact-check the selection, and replace the card with the result (or an error).
 // async/await works like in Python's asyncio: `await` pauses this function until the
 // call finishes, and any error it throws lands in the catch block at the bottom.
 chrome.contextMenus.onClicked.addListener(async (info, tab) => {
+  // Number this check and record it as the newest one for this tab. If the user starts
+  // another check on the same tab while this one is still waiting, the newer number
+  // replaces this one in the Map, and the checks below use that to notice that this
+  // check is out of date.
+  const id = ++nextRequestId;
+  latestRequest.set(tab.id, id);
+
+  // Show the spinner card right away. Pages that block injection (like
+  // chrome://extensions) make this throw; ignore that and carry on.
+  try {
+    await chrome.scripting.executeScript({
+      target: { tabId: tab.id },
+      func: showPanel,
+      args: [{ state: "loading" }]
+    });
+  } catch (e) {
+    // Nothing can be shown on this page.
+  }
+
   try {
     // readPage runs inside the page; whatever it returns comes back as injection.result.
     const [injection] = await chrome.scripting.executeScript({
@@ -267,7 +349,10 @@ chrome.contextMenus.onClicked.addListener(async (info, tab) => {
         "Content-Type": "application/json",
         "X-FactPilot-Key": FACTPILOT_SECRET
       },
-      body: JSON.stringify({ claim: prepareClaim(info.selectionText), page: trimPage(page) })
+      body: JSON.stringify({ claim: prepareClaim(info.selectionText), page: trimPage(page) }),
+      // AbortSignal.timeout(ms) makes a signal that cancels the request after ms
+      // milliseconds; fetch() then throws an error whose name is "TimeoutError".
+      signal: AbortSignal.timeout(CHECK_TIMEOUT_MS)
     });
 
     if (!response.ok) {
@@ -281,30 +366,48 @@ chrome.contextMenus.onClicked.addListener(async (info, tab) => {
     try {
       data = await response.json();
     } catch (e) {
-      // Not JSON.
+      // The timeout signal also covers reading the body, so let that error through.
+      // Any other failure here just means the body was not JSON.
+      if (e.name === "TimeoutError") throw e;
     }
     const reply = readReply(data);
 
+    // If the user started a newer check on this tab while we were waiting, the panel
+    // now belongs to that newer check. Showing this older answer would overwrite the
+    // newer one (or its spinner), so quietly stop here.
+    if (latestRequest.get(tab.id) !== id) return;
+
+    // {...reply} copies the reply's fields into a new object (like {**reply} in Python)
+    // and we add state: "result" so showPanel draws the verdict card.
     await chrome.scripting.executeScript({
       target: { tabId: tab.id },
       func: showPanel,
-      args: [reply]
+      args: [{ state: "result", ...reply }]
     });
 
   } catch (error) {
     console.error("Fact check failed:", error);
 
-    // fetch() throws a TypeError on network failure. Other messages come from the Errors thrown above.
-    const userMessage = error instanceof TypeError
-      ? "Couldn't reach the fact-check service. Check your connection."
-      : error.message;
+    // Same check as above: an error from an out-of-date check must not replace the
+    // panel of the newer one.
+    if (latestRequest.get(tab.id) !== id) return;
 
-    // Pages that block injection (like chrome://extensions) can't show the alert either; ignore that.
+    // Pick the message: a timeout (see AbortSignal.timeout above), then a network
+    // failure (fetch() throws a TypeError), otherwise the message of the Error thrown above.
+    let userMessage = error.message;
+    if (error.name === "TimeoutError") {
+      userMessage = "The check took too long. Try again.";
+    } else if (error instanceof TypeError) {
+      userMessage = "Couldn't reach the fact-check service. Check your connection.";
+    }
+
+    // Show the error inside the panel. Pages that block injection (like
+    // chrome://extensions) can't show it; ignore that.
     try {
       await chrome.scripting.executeScript({
         target: { tabId: tab.id },
-        func: (text) => alert(text),
-        args: [userMessage]
+        func: showPanel,
+        args: [{ state: "error", message: userMessage }]
       });
     } catch (e) {
       // Nothing more we can do on this page.
