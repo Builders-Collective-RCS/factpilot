@@ -87,7 +87,7 @@ Each valid request makes a real Gemini call.
 
 Results are written to `results.csv` and `hard_results.csv`, which are gitignored.
 
-**Cost note:** eval runs call a paid API. Scripts must have a call cap and log usage, and there are no unattended loops until a budget is agreed.
+**Cost note:** eval runs call a paid API. Scripts must have a call cap and log usage, and there are no unattended loops.
 
 ## Testing
 
@@ -131,7 +131,7 @@ Each run prints an estimated cost and logs it to `testing/spend_log.jsonl` (giti
 
 ## Roadmap
 
-1. Evaluation harness (`testing/`): about 20 test cases built from articles (true, full lies, half-truths, misleading, outdated), each with an expected verdict and a handwritten justification. The model returns JSON `{verdict, justification}`. The script reports a score like 17/20, and a second model call grades the justification against the handwritten one. About 6 cases are held out and never used for tuning. — **Done, without the judge step** (justifications reviewed by hand; judge deferred until a budget is agreed).
+1. Evaluation harness (`testing/`): about 20 test cases built from articles (true, full lies, half-truths, misleading, outdated), each with an expected verdict and a handwritten justification. The model returns JSON `{verdict, justification}`. The script reports a score like 17/20, and a second model call grades the justification against the handwritten one. About 6 cases are held out and never used for tuning. — **Done, without the judge step** (justifications reviewed by hand; judge step deferred).
 2. Improve the prompt against the harness: compare claim-only vs claim plus article text, and add a "what's missing" line. Keep only changes that raise the score, and check the holdout. — **Partly done (v1):** label definitions tightened. The claim-only vs claim plus article comparison is done: the article only helped context-dependent claims. The Worker prompt (`worker/src/prompt.js`) also has a NOT_CHECKABLE instruction that `PROMPT_TEMPLATE` in `testing/run_eval.py` does not have yet.
 3. Show cited sources, taken from the `url_citation` annotations in the response, not from model-written text. — **Done:** up to 3 sources, clickable (https only), or the search queries when there are no citations.
 4. Bring the winning prompt into the product: send page title, URL and article text, and parse the JSON response. — **Done:** the prompt now lives in the Worker, and the extension validates the Worker's reply.
