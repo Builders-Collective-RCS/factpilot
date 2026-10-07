@@ -6,24 +6,32 @@ A Chrome extension that lets you select text on any webpage and get an AI-genera
 
 1. Select text on any webpage
 2. Right-click and choose "Fact Check"
-3. The selected text is sent to Gemini (which runs a real Google Search behind the scenes)
-4. The verdict is shown in an on-page card
+3. A loading card appears right away. The extension sends the selected text and some page context (title, URL, publish date and article text) to the FactPilot Worker, a small Cloudflare Worker (`POST /check`)
+4. The Worker holds the Gemini API key as a secret. It builds the prompt on the server, asks Gemini (which runs a real Google Search behind the scenes) for a verdict in a fixed JSON format, checks the answer, and returns the verdict, justification, missing context and sources
+5. The loading card is replaced in place by the result. Errors also show inside the card
+
+Users need no API key: the Gemini key lives only in the Worker.
 
 ## Status
 
 **Done:**
 - [x] Context menu integration (Manifest V3)
-- [x] Gemini API call with search grounding
-- [x] Result shown in an on-page card
-- [x] Prompt tested on 26 claims with `testing/test_prompt.py`; verdict labels TRUE / FALSE / MISLEADING / OPINION / OUTDATED / UNCLEAR
-- [x] Sources shown in the card: up to 3 domains, or the search queries when the model gives no citations (citations are optional)
-- [x] Page title, URL and article text sent to the model (only when the page has real article paragraphs)
-- [x] Error handling with friendly messages
+- [x] Cloudflare Worker proxy (`worker/`) that holds the Gemini API key, builds the prompt, calls Gemini with search grounding and a JSON schema, and validates the answer
+- [x] Result shown in an on-page card: a loading card appears right away and is replaced in place
+- [x] Prompt tested on 26 claims with `testing/test_prompt.py`
+- [x] Verdict labels TRUE / FALSE / MISLEADING / OUTDATED / UNCLEAR / OPINION / NOT_CHECKABLE
+- [x] Sources shown in the card: up to 3, clickable (https only, opening in a new tab), or the search queries when the model gives no citations (citations are optional)
+- [x] Page title, URL, publish date and article text sent with the claim (the Worker only puts them in the prompt when the page has real article paragraphs)
+- [x] Friendly error messages, shown inside the card
+- [x] 25-second timeout and a stale-result guard, so only the latest check per tab is shown
+- [x] Worker guardrails: shared-secret check, rate limit, size limits, and a cap on the reply length
 
 **Not done:**
 - [ ] Support for multiple models
 
 ## Getting started
+
+The extension talks to a deployed FactPilot Worker, not to Gemini directly. If someone already runs a Worker for you, skip to step 4 and use their Worker URL and shared secret.
 
 1. Clone the repo:
    ```
@@ -31,29 +39,59 @@ A Chrome extension that lets you select text on any webpage and get an AI-genera
    ```
 2. Get a free Gemini API key from [https://aistudio.google.com/apikey](https://aistudio.google.com/apikey).
    > Note: brand-new free-tier projects can sometimes hit an immediate 429 quota error due to a known Google-side provisioning bug on new projects. An existing/established key tends to work fine.
-3. Copy `config.example.js` to `config.js` and paste in your real key.
-4. Load the extension:
+3. Deploy the Worker (from the `worker/` folder, using the local Wrangler, so no global install is needed):
+   ```
+   cd worker
+   npm install
+   npx wrangler login
+   npx wrangler deploy
+   npx wrangler secret put FACTPILOT_SECRET
+   npx wrangler secret put GEMINI_API_KEY
+   ```
+   `FACTPILOT_SECRET` is a shared secret you make up; the extension sends it in an `X-FactPilot-Key` header. `GEMINI_API_KEY` is the key from step 2. Without `FACTPILOT_SECRET` the Worker rejects every request with 401, and without `GEMINI_API_KEY` it answers 502.
+4. Copy `config.example.js` to `config.js` (gitignored) and set:
+   - `FACTPILOT_URL` to your Worker's address (it looks like `https://factpilot-proxy.<your-subdomain>.workers.dev`)
+   - `FACTPILOT_SECRET` to the same secret you gave the Worker
+
+   If your Worker URL differs from the one in `manifest.json`, update `host_permissions` there too.
+5. Load the extension:
    - Go to `chrome://extensions`
    - Enable Developer mode
    - Click "Load unpacked"
    - Select the project folder
    - Test by selecting text on any page and right-clicking "Fact Check"
 
+## Worker local testing (optional)
+
+1. `cd worker` and `npm install`
+2. Create `worker/.dev.vars` (gitignored) with your local secrets:
+   ```
+   FACTPILOT_SECRET="any-local-value"
+   GEMINI_API_KEY="your-key"
+   ```
+3. Run `npx wrangler dev`, which serves `http://localhost:8787`
+4. In another window, send the sample request (PowerShell, from `worker/`; use `curl.exe`, because plain `curl` is an alias for something else):
+   ```
+   curl.exe -s -X POST http://localhost:8787/check -H "X-FactPilot-Key: any-local-value" -H "Content-Type: application/json" --data "@test/sample-request.json"
+   ```
+
+Each valid request makes a real Gemini call.
+
 ## Prompt testing (optional)
 
-`testing/test_prompt.py` batch-tests the same Gemini call against a fixed set of claims.
+`testing/test_prompt.py` batch-tests Gemini directly (not through the Worker) against a fixed set of claims, using a simple early prompt (a verdict label plus a short explanation).
 
 1. `pip install requests`
-2. Copy `testing/config.example.py` to `testing/config.py` and add your key.
+2. Copy `testing/config.example.py` to `testing/config.py` and add your Gemini key. This is the harness's own gitignored file, separate from the extension's `config.js`.
 3. Run `python testing/test_prompt.py`
 
 Results are written to `results.csv` and `hard_results.csv`, which are gitignored.
 
-**Cost note:** eval runs call a paid API. Scripts must have a call cap and log usage, and there are no unattended loops until a budget is agreed.
+**Cost note:** eval runs call a paid API. Scripts must have a call cap and log usage, and there are no unattended loops.
 
 ## Testing
 
-`testing/cases.json` holds 20 cases (14 dev, 6 holdout). `testing/run_eval.py` runs them against Gemini:
+`testing/cases.json` holds 20 cases (14 dev, 6 holdout). `testing/run_eval.py` runs them against Gemini directly (not through the Worker), using its own copy of the prompt (`PROMPT_TEMPLATE`):
 
 ```
 python run_eval.py --dry-run
@@ -66,22 +104,36 @@ Needs `testing/config.py` (copied from `config.example.py`). `run_*.json` output
 
 **v1 results:** dev 14/14, holdout 5/6 — small sample, a single run is noisy.
 
-**Cost:** roughly $0.25 per dev run and $0.10 per holdout run, mostly search queries. Each run prints an estimated cost and logs it to `testing/spend_log.jsonl` (gitignored). The real balance is in AI Studio.
+Each run prints an estimated cost and logs it to `testing/spend_log.jsonl` (gitignored). The real balance is in AI Studio.
 
 ## Technical details
 
-- Manifest V3, service worker background script
-- Model: `gemini-3.5-flash-lite` via Gemini's `/v1beta/interactions` endpoint with the `google_search` tool enabled
+**Extension** (Manifest V3, plain JavaScript, service worker `background.js`)
+- Settings come from `config.js` (gitignored; copy from `config.example.js`): `FACTPILOT_URL` and `FACTPILOT_SECRET`, not a Gemini key.
+- The shared secret is sent as the `X-FactPilot-Key` header. It ships inside the extension, so anyone who unpacks the extension can read it. It is only a speed bump, not real security. The real protections are on the Worker: the rate limit, the size limits, the fixed server-side prompt and schema, and the cap on reply length.
+- The result card is built with a closed Shadow DOM. Sources are clickable only when the URL is https, and open in a new tab. The request to the Worker has a 25-second timeout (below Chrome's 30-second limit for a service-worker fetch), and a stale-result guard drops an older answer when a newer check has started on the same tab.
 - Permissions used and why:
   - `contextMenus` — adds the right-click option
-  - `scripting` — injects `alert()` into the page since service workers have no DOM
+  - `scripting` — reads the page and injects the loading, result and error card into it, since service workers have no DOM
   - `activeTab` — temporary access to the current tab only when the user invokes the context menu, instead of requesting permanent access to every site
+  - `host_permissions` for the Worker URL (`https://factpilot-proxy.factpilot.workers.dev/*`) — lets the extension call the Worker
+
+**Worker** (Cloudflare Worker in `worker/`: `src/index.js`, the prompt in `src/prompt.js`, config in `wrangler.jsonc`)
+- Secrets: `FACTPILOT_SECRET` and `GEMINI_API_KEY`, set with `npx wrangler secret put` (or `worker/.dev.vars` for local development).
+- Gemini: model `gemini-3.5-flash-lite` via the `/v1beta/interactions` endpoint with the `google_search` tool, a JSON schema for the reply (`response_format`), and `max_output_tokens` set to 1024.
+- Checks, in order: shared secret, route and method (only `POST /check`), rate limit, size limits and body parse, then the Gemini call.
+- Error codes: 401 (unauthorized), 404 (not found), 405 (method not allowed), 429 (rate limited), 400 (bad request), 413 (too large), 502 (upstream error).
+- Rate limit: 20 requests per 60 seconds per caller IP, counted per Cloudflare location, so it is approximate (a brake, not a precise counter).
+- Size limits (over-limit values are rejected, never truncated): body 64,000 bytes; claim 2,100 characters; article text 10,000; title 300; URL 2,000; publish date 100.
+- The Worker never logs the claim, page text, request or response bodies, or keys.
+
+**Verdict labels:** TRUE, FALSE, MISLEADING, OUTDATED, UNCLEAR, OPINION, NOT_CHECKABLE.
 
 ## Roadmap
 
-1. Evaluation harness (`testing/`): about 20 test cases built from articles (true, full lies, half-truths, misleading, outdated), each with an expected verdict and a handwritten justification. The model returns JSON `{verdict, justification}`. The script reports a score like 17/20, and a second model call grades the justification against the handwritten one. About 6 cases are held out and never used for tuning. — **Done, without the judge step** (justifications reviewed by hand; judge deferred until a budget is agreed).
-2. Improve the prompt against the harness: compare claim-only vs claim plus article text, and add a "what's missing" line. Keep only changes that raise the score, and check the holdout. — **Partly done (v1):** label definitions tightened. The claim-only vs claim plus article comparison is done: the article only helped context-dependent claims.
-3. Show cited sources, taken from the `url_citation` annotations in the response, not from model-written text. — **Done (simple form).**
-4. Bring the winning prompt into the extension: send page title, URL and article text, and parse the JSON response. — **Done.**
+1. Evaluation harness (`testing/`): about 20 test cases built from articles (true, full lies, half-truths, misleading, outdated), each with an expected verdict and a handwritten justification. The model returns JSON `{verdict, justification}`. The script reports a score like 17/20, and a second model call grades the justification against the handwritten one. About 6 cases are held out and never used for tuning. — **Done, without the judge step** (justifications reviewed by hand; judge step deferred).
+2. Improve the prompt against the harness: compare claim-only vs claim plus article text, and add a "what's missing" line. Keep only changes that raise the score, and check the holdout. — **Partly done (v1):** label definitions tightened. The claim-only vs claim plus article comparison is done: the article only helped context-dependent claims. The Worker prompt (`worker/src/prompt.js`) also has a NOT_CHECKABLE instruction that `PROMPT_TEMPLATE` in `testing/run_eval.py` does not have yet.
+3. Show cited sources, taken from the `url_citation` annotations in the response, not from model-written text. — **Done:** up to 3 sources, clickable (https only), or the search queries when there are no citations.
+4. Bring the winning prompt into the product: send page title, URL and article text, and parse the JSON response. — **Done:** the prompt now lives in the Worker, and the extension validates the Worker's reply.
 5. Experiment: missing context and base rates. Every number must come from a cited source, and "no reliable data found" is an allowed answer. Build it only if the experiment finds real, citable numbers.
-6. Later: the in-page panel is done as a simple version. Remaining: clickable sources, closing with Escape, an options page for the user's own API key, and a decision about how much page text to send, since pages can be logged-in or private. Before relying on user-supplied keys, verify whether free-tier keys can use Google Search grounding on Gemini 3.x models.
+6. Later: the in-page panel is done (loading, result and error states). Remaining: closing with Escape, and a decision about how much page text to send, since pages can be logged-in or private.
