@@ -112,6 +112,7 @@ Each run prints an estimated cost and logs it to `testing/spend_log.jsonl` (giti
 - Settings come from `config.js` (gitignored; copy from `config.example.js`): `FACTPILOT_URL` and `FACTPILOT_SECRET`, not a Gemini key.
 - The shared secret is sent as the `X-FactPilot-Key` header. It ships inside the extension, so anyone who unpacks the extension can read it. It is only a speed bump, not real security. The real protections are on the Worker: the rate limit, the size limits, the fixed server-side prompt and schema, and the cap on reply length.
 - The result card is built with a closed Shadow DOM. Sources are clickable only when the URL is https, and open in a new tab. The request to the Worker has a 25-second timeout (below Chrome's 30-second limit for a service-worker fetch), and a stale-result guard drops an older answer when a newer check has started on the same tab.
+- The page URL is sent without its query string or fragment (only the origin and path), and only for http and https pages.
 - Permissions used and why:
   - `contextMenus` — adds the right-click option
   - `scripting` — reads the page and injects the loading, result and error card into it, since service workers have no DOM

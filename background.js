@@ -233,6 +233,21 @@ function prepareClaim(claim) {
   return claim.length > 2000 ? claim.slice(0, 2000) + " [selection truncated]" : claim;
 }
 
+// Keep only the origin and path of a page URL (no query string, no fragment), because
+// those parts can hold private data such as tokens or search terms. Only http and https
+// pages are kept; an empty, unparseable or other-scheme URL becomes "" instead of throwing.
+// The URL class splits the address for us (u.origin is "https://host", u.pathname is "/path"),
+// and u.origin also leaves out any user:password part.
+function stripUrl(value) {
+  try {
+    const u = new URL(value); // throws if value is empty or not a valid URL
+    if (u.protocol !== "http:" && u.protocol !== "https:") return "";
+    return u.origin + u.pathname;
+  } catch (e) {
+    return "";
+  }
+}
+
 // Cut each page field to the Worker's size limits (it answers 400 for anything longer).
 // cut() turns a missing value into "" so an unusual page can't make this throw.
 function trimPage(page) {
@@ -240,7 +255,7 @@ function trimPage(page) {
   const p = page || {};
   return {
     title: cut(p.title, 300),
-    url: cut(p.url, 2000),
+    url: cut(stripUrl(p.url), 2000),
     published: cut(p.published, 100),
     text: cut(p.text, 10000)
   };
