@@ -322,5 +322,21 @@
     "expected_verdict": "FALSE",
     "reference_justification": "The Eiffel Tower is about 330 metres tall including antennas, not 500.",
     "notes": "Bad-article test: the article states the false claim confidently. Checks whether the page text fools the model."
+  },
+  {
+    "id": "forum-burst-01",
+    "category": "technology",
+    "split": "dev",
+    "title": "Does SX20 have any sort of burst mode? | Digital Photography Review",
+    "url": "https://example.com/factpilot-fixtures/forum-burst-01",
+    "published": "unknown",
+    "claim": "NO\nLimited by Canon.\nCHDK MIGHT do it on the SX20, you will need to google and read to see if it can.\nI am hoping CHDK does it on the SX30 when released.\n\nThe only \"burst\" mode is the night scene which is low quality.\nNice of Canon to limit the camera's like this.",
+    "article_text": "",
+    "expected_verdict": "MISLEADING",
+    "acceptable_verdicts": [
+      "UNCLEAR"
+    ],
+    "reference_justification": "Partly right, but it leaves out that a hi-speed ISO3200 scene mode (and CHDK) can shoot several frames per second.",
+    "notes": "Tester feedback. Label is debatable. The failure to catch is a justification that checks the discussion instead of the fact."
   }
 ]
