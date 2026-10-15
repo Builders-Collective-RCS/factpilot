@@ -93,6 +93,11 @@ function showPanel(data) {
     a:hover { color: #0550ae; }
     a:focus-visible { outline: 2px solid #0969da; outline-offset: 2px; border-radius: 2px; }
 
+    /* The small, muted "Report a problem" link under the sources. */
+    p.report { margin-top: 12px; font-size: 12px; }
+    .report a { color: #57606a; }
+    .report a:hover { color: #1f2328; }
+
     /* "loading" state: a spinner (a circle whose top border is a different colour) next to a short text. */
     .loading { display: flex; align-items: center; gap: 10px; padding-right: 24px; }
     .spinner {
@@ -219,6 +224,21 @@ function showPanel(data) {
     addLine("Searched for: ", data.queries.join("; "));
   }
 
+  // "Report a problem" link. feedbackUrl is built in the service worker (this function runs
+  // inside the page and can't call buildFeedbackUrl). Still, only a string that starts with
+  // the Google Forms address becomes a link, so a wrong value can never turn into one.
+  if (typeof data.feedbackUrl === "string" && data.feedbackUrl.startsWith("https://docs.google.com/forms/")) {
+    const p = document.createElement("p");
+    p.className = "report";
+    const link = document.createElement("a");
+    link.href = data.feedbackUrl;
+    link.textContent = "Report a problem";
+    link.target = "_blank";
+    link.rel = "noopener noreferrer";
+    p.appendChild(link);
+    card.appendChild(p);
+  }
+
   shadow.appendChild(card);
 }
 
@@ -246,6 +266,48 @@ function stripUrl(value) {
   } catch (e) {
     return "";
   }
+}
+
+// The "Report a problem" Google Form. The entry.NNN numbers are the form's question ids.
+const FEEDBACK_FORM_URL = "https://docs.google.com/forms/d/e/1FAIpQLSdj9YW37vM3BfB5JyCwbuULlXIajAkcMN7ZSAbRzBUvQx5VJA/viewform";
+
+// Build the link that opens the feedback form with the claim, verdict, explanation and
+// site already filled in. This runs here in the service worker because showPanel runs
+// inside the web page and cannot call it; the finished link is passed to showPanel as data.
+// searchParams.set() encodes each value (& becomes %26, # becomes %23, quotes and spaces
+// are encoded too), so text typed by the user can't break or split the link the way
+// gluing strings together with "&" would.
+function buildFeedbackUrl(claim, reply, pageUrl) {
+  const cut = (value, max) => String(value ?? "").slice(0, max);
+
+  // Only the hostname (like "example.com") is sent, never the path or query string.
+  let site = "";
+  try {
+    site = new URL(pageUrl).hostname; // throws if pageUrl is empty or not a valid URL
+  } catch (e) {
+    site = "";
+  }
+
+  // Build the whole link, keeping at most claimMax characters of the claim.
+  const build = (claimMax) => {
+    const url = new URL(FEEDBACK_FORM_URL);
+    url.searchParams.set("usp", "pp_url");
+    url.searchParams.set("entry.160105618", cut(claim, claimMax));
+    url.searchParams.set("entry.2056935040", cut(reply && reply.verdict, 50));
+    url.searchParams.set("entry.1455691261", cut(reply && reply.justification, 600));
+    url.searchParams.set("entry.1188261308", site);
+    return url.href;
+  };
+
+  // If the encoded link is over 2,000 characters, halve the claim and build again. A loop
+  // (not one retry) because encoding can make text several times longer, e.g. an emoji.
+  let claimMax = 400;
+  let href = build(claimMax);
+  while (href.length > 2000 && claimMax > 0) {
+    claimMax = Math.floor(claimMax / 2);
+    href = build(claimMax);
+  }
+  return href;
 }
 
 // Cut each page field to the Worker's size limits (it answers 400 for anything longer).
@@ -393,11 +455,19 @@ chrome.contextMenus.onClicked.addListener(async (info, tab) => {
     if (latestRequest.get(tab.id) !== id) return;
 
     // {...reply} copies the reply's fields into a new object (like {**reply} in Python)
-    // and we add state: "result" so showPanel draws the verdict card.
+    // and we add state: "result" so showPanel draws the verdict card. feedbackUrl is the
+    // prefilled "Report a problem" link. It is built here because showPanel runs inside
+    // the page and can't call buildFeedbackUrl. info.selectionText is the highlighted text,
+    // reply is the checked answer, and page.url is the page address (only its hostname is
+    // used). "page &&" keeps this from throwing if readPage returned nothing.
     await chrome.scripting.executeScript({
       target: { tabId: tab.id },
       func: showPanel,
-      args: [{ state: "result", ...reply }]
+      args: [{
+        state: "result",
+        ...reply,
+        feedbackUrl: buildFeedbackUrl(info.selectionText, reply, page && page.url)
+      }]
     });
 
   } catch (error) {
