@@ -9,6 +9,9 @@
     "48": "icons/icon48.png",
     "128": "icons/icon128.png"
   },
+  "action": {
+    "default_title": "FactPilot"
+  },
   "permissions": ["contextMenus", "scripting", "activeTab"],
   "host_permissions": ["https://factpilot-proxy.factpilot.workers.dev/*"],
   "background": {

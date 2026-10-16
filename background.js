@@ -146,6 +146,21 @@ function showPanel(data) {
   close.addEventListener("click", () => host.remove());
   card.appendChild(close);
 
+  // Escape closes the card. The listener removes itself once the card is gone (closed with
+  // Escape, with the × button, or replaced by a newer card), so old listeners don't pile up.
+  // We don't call preventDefault or stopPropagation, so the page still gets the key too.
+  const onKeydown = (event) => {
+    if (!host.isConnected) {
+      document.removeEventListener("keydown", onKeydown);
+      return;
+    }
+    if (event.key === "Escape") {
+      host.remove();
+      document.removeEventListener("keydown", onKeydown);
+    }
+  };
+  document.addEventListener("keydown", onKeydown);
+
   // data.state is "loading", "error" or "result". "loading" shows a spinner and stops here.
   // role="status" with aria-live="polite" makes screen readers announce the text
   // without interrupting what they are reading.
@@ -438,7 +453,10 @@ chrome.contextMenus.onClicked.addListener(async (info, tab) => {
   latestRequest.set(tab.id, id);
 
   // Show the spinner card right away. Pages that block injection (like
-  // chrome://extensions) make this throw; ignore that and carry on.
+  // chrome://extensions or the Chrome Web Store) make this throw. Then no card can be
+  // shown, so tell the user with a "!" on the toolbar icon and stop: nothing is sent to
+  // the Worker. Passing tabId makes these settings apply to this tab only, and Chrome
+  // resets them when the tab navigates.
   try {
     await chrome.scripting.executeScript({
       target: { tabId: tab.id },
@@ -446,8 +464,22 @@ chrome.contextMenus.onClicked.addListener(async (info, tab) => {
       args: [{ state: "loading" }]
     });
   } catch (e) {
-    // Nothing can be shown on this page.
+    try {
+      await chrome.action.setBadgeText({ tabId: tab.id, text: "!" });
+      await chrome.action.setBadgeBackgroundColor({ tabId: tab.id, color: "#57606a" });
+      await chrome.action.setTitle({
+        tabId: tab.id,
+        title: "FactPilot can't run on this page (Chrome blocks extensions here)."
+      });
+    } catch (err) {
+      // The tab may have closed in the meantime; nothing more to do.
+    }
+    return;
   }
+
+  // Injection worked, so clear any "!" left on this tab by an earlier blocked attempt.
+  // (.catch ignores the error if the tab has closed.)
+  chrome.action.setBadgeText({ tabId: tab.id, text: "" }).catch(() => {});
 
   try {
     // readPage runs inside the page; whatever it returns comes back as injection.result.
