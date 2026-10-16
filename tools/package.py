@@ -3,7 +3,8 @@
 Standard library only. Run it from anywhere:  python tools/package.py
 
 The zip contains only what the extension needs at runtime:
-  manifest.json, background.js, config.js, and the icon files listed in manifest.json.
+  manifest.json, background.js, config.js, welcome.html, welcome.css, and the icon files
+  listed in manifest.json.
 (background.js loads config.js with importScripts('config.js'), so config.js must sit
 next to it at the top of the zip.)
 
@@ -86,7 +87,7 @@ def main():
 
     # Only the icon files the manifest points at (icons/source.png is not needed to run the extension).
     icon_files = sorted(set(manifest.get("icons", {}).values()))
-    files = ["manifest.json", "background.js", "config.js"] + icon_files
+    files = ["manifest.json", "background.js", "config.js", "welcome.html", "welcome.css"] + icon_files
     for name in files:
         if not (ROOT / name).is_file():
             sys.exit("Abort: missing file for the package: " + name)

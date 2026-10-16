@@ -21,7 +21,7 @@ Users need no API key: the Gemini key lives only in the Worker.
 - [x] Prompt tested on 26 claims with `testing/test_prompt.py`
 - [x] Verdict labels TRUE / FALSE / MISLEADING / OUTDATED / UNCLEAR / OPINION / NOT_CHECKABLE
 - [x] Sources shown in the card: up to 3, clickable (https only, opening in a new tab), or the search queries when the model gives no citations (citations are optional)
-- [x] Page title, URL, publish date and article text sent with the claim (the Worker only puts them in the prompt when the page has real article paragraphs)
+- [x] Page title, URL, publish date and article text sent with the claim (the title, URL and published date are also sent when the page has no article text; the article text itself is only sent when it exists)
 - [x] Friendly error messages, shown inside the card
 - [x] 25-second timeout and a stale-result guard, so only the latest check per tab is shown
 - [x] Worker guardrails: shared-secret check, rate limit, size limits, and a cap on the reply length
@@ -91,7 +91,7 @@ Results are written to `results.csv` and `hard_results.csv`, which are gitignore
 
 ## Testing
 
-`testing/cases.json` holds 24 cases (18 dev, 6 holdout). `testing/run_eval.py` runs them against Gemini directly (not through the Worker), using its own copy of the prompt (`PROMPT_TEMPLATE`):
+`testing/cases.json` holds 25 cases (19 dev, 6 holdout). `testing/run_eval.py` runs them against Gemini directly (not through the Worker), using its own copy of the prompt (`PROMPT_TEMPLATE`):
 
 ```
 python run_eval.py --dry-run
@@ -103,6 +103,8 @@ python run_eval.py --split dev --repeats 3 --max-calls 54   # repeats count towa
 Needs `testing/config.py` (copied from `config.example.py`). `run_*.json` outputs are gitignored.
 
 **v1 results** (on the original 14 dev cases and 6 holdout cases; the dev set now has 18): dev 14/14, holdout 5/6 — small sample, a single run is noisy.
+
+**v2 results** (after the "judge the claim, not the discussion" prompt change): dev 18/19 (the miss is forum-burst-01, a niche-fact case the search doesn't surface), holdout 5/6 (the miss is diet-01, the same as v1) — single run, small sample, noisy.
 
 Each run prints an estimated cost and logs it to `testing/spend_log.jsonl` (gitignored). The real balance is in AI Studio.
 
@@ -133,8 +135,8 @@ Each run prints an estimated cost and logs it to `testing/spend_log.jsonl` (giti
 ## Roadmap
 
 1. Evaluation harness (`testing/`): about 20 test cases built from articles (true, full lies, half-truths, misleading, outdated), each with an expected verdict and a handwritten justification. The model returns JSON `{verdict, justification}`. The script reports a score like 17/20, and a second model call grades the justification against the handwritten one. About 6 cases are held out and never used for tuning. — **Done, without the judge step** (justifications reviewed by hand; judge step deferred).
-2. Improve the prompt against the harness: compare claim-only vs claim plus article text, and add a "what's missing" line. Keep only changes that raise the score, and check the holdout. — **Partly done (v1):** label definitions tightened. The claim-only vs claim plus article comparison is done: the article only helped context-dependent claims. The Worker prompt (`worker/src/prompt.js`) also has a NOT_CHECKABLE instruction that `PROMPT_TEMPLATE` in `testing/run_eval.py` does not have yet.
+2. Improve the prompt against the harness: compare claim-only vs claim plus article text, and add a "what's missing" line. Keep only changes that raise the score, and check the holdout. — **Partly done (v1):** label definitions tightened. The claim-only vs claim plus article comparison is done: the article only helped context-dependent claims.
 3. Show cited sources, taken from the `url_citation` annotations in the response, not from model-written text. — **Done:** up to 3 sources, clickable (https only), or the search queries when there are no citations.
 4. Bring the winning prompt into the product: send page title, URL and article text, and parse the JSON response. — **Done:** the prompt now lives in the Worker, and the extension validates the Worker's reply.
 5. Experiment: missing context and base rates. Every number must come from a cited source, and "no reliable data found" is an allowed answer. Build it only if the experiment finds real, citable numbers.
-6. Later: the in-page panel is done (loading, result and error states). Remaining: closing with Escape, and a decision about how much page text to send, since pages can be logged-in or private.
+6. Later: the in-page panel is done (loading, result and error states, closing with Escape, and a "Report a problem" link added in 0.1.2). Version 0.1.3 added a welcome page that opens once on first install, short tips in the card for very long or very short selections, and a "!" toolbar badge on pages where Chrome blocks extensions. Remaining: a decision about how much page text to send, since pages can be logged-in or private.

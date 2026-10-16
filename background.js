@@ -6,6 +6,10 @@
 // creating them once on install is enough.
 importScripts('config.js');
 
+// Limits used by tipFor() to decide when the result card shows a short tip.
+const TIP_LONG_SELECTION_CHARS = 600; // a selection longer than this gets the "one claim" tip
+const TIP_SHORT_SELECTION_CHARS = 25; // shorter than this, with an unhelpful verdict, gets the "full sentence" tip
+
 // This function runs INSIDE the web page, not in the service worker.
 function readPage() {
   const root = document.querySelector("article") || document.querySelector("main") || document.body;
@@ -93,6 +97,10 @@ function showPanel(data) {
     a:hover { color: #0550ae; }
     a:focus-visible { outline: 2px solid #0969da; outline-offset: 2px; border-radius: 2px; }
 
+    /* The short tip (same small, muted look) sits just above the report link. */
+    p.tip { margin-top: 12px; font-size: 12px; color: #57606a; }
+    p.tip + p.report { margin-top: 6px; }
+
     /* The small, muted "Report a problem" link under the sources. */
     p.report { margin-top: 12px; font-size: 12px; }
     .report a { color: #57606a; }
@@ -137,6 +145,21 @@ function showPanel(data) {
   close.textContent = "×";
   close.addEventListener("click", () => host.remove());
   card.appendChild(close);
+
+  // Escape closes the card. The listener removes itself once the card is gone (closed with
+  // Escape, with the × button, or replaced by a newer card), so old listeners don't pile up.
+  // We don't call preventDefault or stopPropagation, so the page still gets the key too.
+  const onKeydown = (event) => {
+    if (!host.isConnected) {
+      document.removeEventListener("keydown", onKeydown);
+      return;
+    }
+    if (event.key === "Escape") {
+      host.remove();
+      document.removeEventListener("keydown", onKeydown);
+    }
+  };
+  document.addEventListener("keydown", onKeydown);
 
   // data.state is "loading", "error" or "result". "loading" shows a spinner and stops here.
   // role="status" with aria-live="polite" makes screen readers announce the text
@@ -222,6 +245,15 @@ function showPanel(data) {
     card.appendChild(p);
   } else if (data.queries.length) {
     addLine("Searched for: ", data.queries.join("; "));
+  }
+
+  // Short tip. The text is made by tipFor() in the service worker; "" means no tip.
+  // The loading and error states returned earlier, so they never get here.
+  if (typeof data.tip === "string" && data.tip) {
+    const tip = document.createElement("p");
+    tip.className = "tip";
+    tip.textContent = data.tip;
+    card.appendChild(tip);
   }
 
   // "Report a problem" link. feedbackUrl is built in the service worker (this function runs
@@ -310,6 +342,20 @@ function buildFeedbackUrl(claim, reply, pageUrl) {
   return href;
 }
 
+// A short tip for the result card, or "" when none applies. It runs here in the service
+// worker because showPanel runs inside the page and can't call it; the text is passed
+// to showPanel as data. trim() removes spaces at both ends so they don't count as length.
+function tipFor(selection, verdict) {
+  const text = (selection || "").trim();
+  if (text.length > TIP_LONG_SELECTION_CHARS) {
+    return "Tip: select just the one claim you want checked. Shorter works better.";
+  }
+  if (text.length < TIP_SHORT_SELECTION_CHARS && (verdict === "NOT_CHECKABLE" || verdict === "UNCLEAR")) {
+    return "Tip: select a full sentence so there's enough to check.";
+  }
+  return "";
+}
+
 // Cut each page field to the Worker's size limits (it answers 400 for anything longer).
 // cut() turns a missing value into "" so an unusual page can't make this throw.
 function trimPage(page) {
@@ -363,7 +409,9 @@ function readReply(data) {
   };
 }
 
-chrome.runtime.onInstalled.addListener(() => {
+// Runs when the extension is installed or updated. The menu item is (re)created every
+// time; the welcome page opens only on a fresh install.
+chrome.runtime.onInstalled.addListener((details) => {
   chrome.contextMenus.removeAll(() => {
     chrome.contextMenus.create({
       id: "fact-check",
@@ -371,6 +419,13 @@ chrome.runtime.onInstalled.addListener(() => {
       contexts: ["selection"]
     });
   });
+
+  // details.reason is "install" for a first install, and "update" or "chrome_update" for
+  // updates (reloading an unpacked extension counts as an update). chrome.runtime.getURL
+  // turns the file name into the full address of that page inside the extension.
+  if (details.reason === "install") {
+    chrome.tabs.create({ url: chrome.runtime.getURL("welcome.html") });
+  }
 });
 
 // How long to wait for the Worker before giving up. Chrome stops an extension service
@@ -398,7 +453,10 @@ chrome.contextMenus.onClicked.addListener(async (info, tab) => {
   latestRequest.set(tab.id, id);
 
   // Show the spinner card right away. Pages that block injection (like
-  // chrome://extensions) make this throw; ignore that and carry on.
+  // chrome://extensions or the Chrome Web Store) make this throw. Then no card can be
+  // shown, so tell the user with a "!" on the toolbar icon and stop: nothing is sent to
+  // the Worker. Passing tabId makes these settings apply to this tab only, and Chrome
+  // resets them when the tab navigates.
   try {
     await chrome.scripting.executeScript({
       target: { tabId: tab.id },
@@ -406,8 +464,22 @@ chrome.contextMenus.onClicked.addListener(async (info, tab) => {
       args: [{ state: "loading" }]
     });
   } catch (e) {
-    // Nothing can be shown on this page.
+    try {
+      await chrome.action.setBadgeText({ tabId: tab.id, text: "!" });
+      await chrome.action.setBadgeBackgroundColor({ tabId: tab.id, color: "#57606a" });
+      await chrome.action.setTitle({
+        tabId: tab.id,
+        title: "FactPilot can't run on this page (Chrome blocks extensions here)."
+      });
+    } catch (err) {
+      // The tab may have closed in the meantime; nothing more to do.
+    }
+    return;
   }
+
+  // Injection worked, so clear any "!" left on this tab by an earlier blocked attempt.
+  // (.catch ignores the error if the tab has closed.)
+  chrome.action.setBadgeText({ tabId: tab.id, text: "" }).catch(() => {});
 
   try {
     // readPage runs inside the page; whatever it returns comes back as injection.result.
@@ -459,14 +531,16 @@ chrome.contextMenus.onClicked.addListener(async (info, tab) => {
     // prefilled "Report a problem" link. It is built here because showPanel runs inside
     // the page and can't call buildFeedbackUrl. info.selectionText is the highlighted text,
     // reply is the checked answer, and page.url is the page address (only its hostname is
-    // used). "page &&" keeps this from throwing if readPage returned nothing.
+    // used). "page &&" keeps this from throwing if readPage returned nothing. tip is a short
+    // hint from tipFor(), or "" when none applies (showPanel shows nothing for "").
     await chrome.scripting.executeScript({
       target: { tabId: tab.id },
       func: showPanel,
       args: [{
         state: "result",
         ...reply,
-        feedbackUrl: buildFeedbackUrl(info.selectionText, reply, page && page.url)
+        feedbackUrl: buildFeedbackUrl(info.selectionText, reply, page && page.url),
+        tip: tipFor(info.selectionText, reply.verdict)
       }]
     });
 
