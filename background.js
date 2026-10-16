@@ -363,7 +363,9 @@ function readReply(data) {
   };
 }
 
-chrome.runtime.onInstalled.addListener(() => {
+// Runs when the extension is installed or updated. The menu item is (re)created every
+// time; the welcome page opens only on a fresh install.
+chrome.runtime.onInstalled.addListener((details) => {
   chrome.contextMenus.removeAll(() => {
     chrome.contextMenus.create({
       id: "fact-check",
@@ -371,6 +373,13 @@ chrome.runtime.onInstalled.addListener(() => {
       contexts: ["selection"]
     });
   });
+
+  // details.reason is "install" for a first install, and "update" or "chrome_update" for
+  // updates (reloading an unpacked extension counts as an update). chrome.runtime.getURL
+  // turns the file name into the full address of that page inside the extension.
+  if (details.reason === "install") {
+    chrome.tabs.create({ url: chrome.runtime.getURL("welcome.html") });
+  }
 });
 
 // How long to wait for the Worker before giving up. Chrome stops an extension service
