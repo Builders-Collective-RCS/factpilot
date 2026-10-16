@@ -36,11 +36,12 @@ h2 { margin: 32px 0 12px; font-size: 18px; }
 .tip { margin: 16px 0 0; color: var(--muted); }
 
 .verdicts { margin: 0; padding: 0; list-style: none; }
-.verdicts li { padding: 8px 0; border-top: 1px solid var(--border); }
+.verdicts li { display: flex; align-items: baseline; padding: 8px 0; border-top: 1px solid var(--border); }
 .verdicts li:last-child { border-bottom: 1px solid var(--border); }
 
 /* Same colours as the badges on the result card. */
 .badge {
+  flex: none; /* keep the badge's width; only the description wraps */
   display: inline-block;
   min-width: 96px;
   margin-right: 8px;

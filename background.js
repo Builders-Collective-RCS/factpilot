@@ -6,6 +6,10 @@
 // creating them once on install is enough.
 importScripts('config.js');
 
+// Limits used by tipFor() to decide when the result card shows a short tip.
+const TIP_LONG_SELECTION_CHARS = 600; // a selection longer than this gets the "one claim" tip
+const TIP_SHORT_SELECTION_CHARS = 25; // shorter than this, with an unhelpful verdict, gets the "full sentence" tip
+
 // This function runs INSIDE the web page, not in the service worker.
 function readPage() {
   const root = document.querySelector("article") || document.querySelector("main") || document.body;
@@ -92,6 +96,10 @@ function showPanel(data) {
     a { color: #0969da; text-decoration: underline; cursor: pointer; }
     a:hover { color: #0550ae; }
     a:focus-visible { outline: 2px solid #0969da; outline-offset: 2px; border-radius: 2px; }
+
+    /* The short tip (same small, muted look) sits just above the report link. */
+    p.tip { margin-top: 12px; font-size: 12px; color: #57606a; }
+    p.tip + p.report { margin-top: 6px; }
 
     /* The small, muted "Report a problem" link under the sources. */
     p.report { margin-top: 12px; font-size: 12px; }
@@ -224,6 +232,15 @@ function showPanel(data) {
     addLine("Searched for: ", data.queries.join("; "));
   }
 
+  // Short tip. The text is made by tipFor() in the service worker; "" means no tip.
+  // The loading and error states returned earlier, so they never get here.
+  if (typeof data.tip === "string" && data.tip) {
+    const tip = document.createElement("p");
+    tip.className = "tip";
+    tip.textContent = data.tip;
+    card.appendChild(tip);
+  }
+
   // "Report a problem" link. feedbackUrl is built in the service worker (this function runs
   // inside the page and can't call buildFeedbackUrl). Still, only a string that starts with
   // the Google Forms address becomes a link, so a wrong value can never turn into one.
@@ -308,6 +325,20 @@ function buildFeedbackUrl(claim, reply, pageUrl) {
     href = build(claimMax);
   }
   return href;
+}
+
+// A short tip for the result card, or "" when none applies. It runs here in the service
+// worker because showPanel runs inside the page and can't call it; the text is passed
+// to showPanel as data. trim() removes spaces at both ends so they don't count as length.
+function tipFor(selection, verdict) {
+  const text = (selection || "").trim();
+  if (text.length > TIP_LONG_SELECTION_CHARS) {
+    return "Tip: select just the one claim you want checked. Shorter works better.";
+  }
+  if (text.length < TIP_SHORT_SELECTION_CHARS && (verdict === "NOT_CHECKABLE" || verdict === "UNCLEAR")) {
+    return "Tip: select a full sentence so there's enough to check.";
+  }
+  return "";
 }
 
 // Cut each page field to the Worker's size limits (it answers 400 for anything longer).
@@ -468,14 +499,16 @@ chrome.contextMenus.onClicked.addListener(async (info, tab) => {
     // prefilled "Report a problem" link. It is built here because showPanel runs inside
     // the page and can't call buildFeedbackUrl. info.selectionText is the highlighted text,
     // reply is the checked answer, and page.url is the page address (only its hostname is
-    // used). "page &&" keeps this from throwing if readPage returned nothing.
+    // used). "page &&" keeps this from throwing if readPage returned nothing. tip is a short
+    // hint from tipFor(), or "" when none applies (showPanel shows nothing for "").
     await chrome.scripting.executeScript({
       target: { tabId: tab.id },
       func: showPanel,
       args: [{
         state: "result",
         ...reply,
-        feedbackUrl: buildFeedbackUrl(info.selectionText, reply, page && page.url)
+        feedbackUrl: buildFeedbackUrl(info.selectionText, reply, page && page.url),
+        tip: tipFor(info.selectionText, reply.verdict)
       }]
     });
 
