@@ -15,3 +15,4 @@ worker/.dev.vars
 worker/node_modules
 worker/.wrangler
 dist/
+promo/
