@@ -10,7 +10,8 @@
     "128": "icons/icon128.png"
   },
   "action": {
-    "default_title": "FactPilot"
+    "default_title": "FactPilot",
+    "default_popup": "popup.html"
   },
   "permissions": ["contextMenus", "scripting", "activeTab"],
   "host_permissions": ["https://factpilot-proxy.factpilot.workers.dev/*"],
