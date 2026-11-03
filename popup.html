@@ -10,6 +10,16 @@
   <p>Select text on a page, right-click, then choose Fact Check.</p>
   <button type="button" id="how-to-use">How to use</button>
 
+  <!-- For places where select + right-click doesn't work (Google Docs, PDFs, ...). -->
+  <section class="paste">
+    <label for="claim">Or paste text to check</label>
+    <textarea id="claim" rows="5" maxlength="2000"></textarea>
+    <div class="counter" id="counter">0 / 2000</div>
+    <button type="button" id="check" disabled>Check</button>
+    <div id="result" aria-live="polite"></div>
+    <p class="privacy">Text you paste is sent to FactPilot's server to do the check.</p>
+  </section>
+
   <!-- Manifest V3 blocks inline scripts, so the code lives in popup.js. -->
   <script src="popup.js"></script>
 </body>
