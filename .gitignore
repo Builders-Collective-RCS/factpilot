@@ -16,3 +16,4 @@ worker/node_modules
 worker/.wrangler
 dist/
 promo/
+Claude outputs/

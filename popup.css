@@ -1,0 +1,51 @@
+/* Same colours as welcome.css, defined once on :root; the dark block below swaps them
+   when the system is set to dark mode. */
+:root {
+  color-scheme: light dark;
+  --bg: #ffffff;
+  --text: #1f2328;
+  --muted: #57606a;
+  --border: #d0d7de;
+  --focus: #0969da;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0d1117;
+    --text: #e6edf3;
+    --muted: #9198a1;
+    --border: #30363d;
+    --focus: #4493f8;
+  }
+}
+
+/* A popup is as wide as its content, so the width is set here. */
+body {
+  box-sizing: border-box;
+  width: 320px;
+  margin: 0;
+  padding: 16px;
+  background: var(--bg);
+  color: var(--text);
+  font: 14px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+
+h1 { margin: 0 0 8px; font-size: 18px; }
+p { margin: 0 0 16px; }
+
+button {
+  display: block;
+  width: 100%;
+  padding: 8px 12px;
+  border: none;
+  border-radius: 6px;
+  background: #0969da;
+  color: #ffffff;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+button:hover { filter: brightness(0.92); }
+
+/* A clear outline when the button is reached with the keyboard (Tab). */
+button:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
