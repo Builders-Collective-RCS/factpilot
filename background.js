@@ -348,10 +348,10 @@ function buildFeedbackUrl(claim, reply, pageUrl) {
 function tipFor(selection, verdict) {
   const text = (selection || "").trim();
   if (text.length > TIP_LONG_SELECTION_CHARS) {
-    return "Tip: select just the one claim you want checked. Shorter works better.";
+    return "Tip: use just the one claim you want checked. Shorter works better.";
   }
   if (text.length < TIP_SHORT_SELECTION_CHARS && (verdict === "NOT_CHECKABLE" || verdict === "UNCLEAR")) {
-    return "Tip: select a full sentence so there's enough to check.";
+    return "Tip: use a full sentence so there's enough to check.";
   }
   return "";
 }
@@ -515,7 +515,7 @@ chrome.contextMenus.onClicked.addListener(async (info, tab) => {
       await chrome.action.setBadgeBackgroundColor({ tabId: tab.id, color: "#57606a" });
       await chrome.action.setTitle({
         tabId: tab.id,
-        title: "FactPilot can't run on this page (Chrome blocks extensions here)."
+        title: "FactPilot can't run on this page. Chrome blocks extensions on some pages. For a file on your computer, turn on 'Allow access to file URLs' in the extension's settings."
       });
     } catch (err) {
       // The tab may have closed in the meantime; nothing more to do.
