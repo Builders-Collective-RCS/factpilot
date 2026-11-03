@@ -25,6 +25,8 @@ Users need no API key: the Gemini key lives only in the Worker.
 - [x] Friendly error messages, shown inside the card
 - [x] 25-second timeout and a stale-result guard, so only the latest check per tab is shown
 - [x] Worker guardrails: shared-secret check, rate limit, size limits, and a cap on the reply length
+- [x] Toolbar popup (0.1.4): a "How to use" button and a paste-and-check box for places where right-click doesn't work, like Google Docs
+- [x] Tips worded to fit pasted text too, and a hint to turn on "Allow access to file URLs" for files on your computer (in the blocked-page tooltip and on the welcome page)
 
 **Not done:**
 - [ ] Support for multiple models
@@ -139,4 +141,4 @@ Each run prints an estimated cost and logs it to `testing/spend_log.jsonl` (giti
 3. Show cited sources, taken from the `url_citation` annotations in the response, not from model-written text. — **Done:** up to 3 sources, clickable (https only), or the search queries when there are no citations.
 4. Bring the winning prompt into the product: send page title, URL and article text, and parse the JSON response. — **Done:** the prompt now lives in the Worker, and the extension validates the Worker's reply.
 5. Experiment: missing context and base rates. Every number must come from a cited source, and "no reliable data found" is an allowed answer. Build it only if the experiment finds real, citable numbers.
-6. Later: the in-page panel is done (loading, result and error states, closing with Escape, and a "Report a problem" link added in 0.1.2). Version 0.1.3 added a welcome page that opens once on first install, short tips in the card for very long or very short selections, and a "!" toolbar badge on pages where Chrome blocks extensions. Remaining: a decision about how much page text to send, since pages can be logged-in or private.
+6. Later: the in-page panel is done (loading, result and error states, closing with Escape, and a "Report a problem" link added in 0.1.2). Version 0.1.3 added a welcome page that opens once on first install, short tips in the card for very long or very short selections, and a "!" toolbar badge on pages where Chrome blocks extensions. Version 0.1.4 added the toolbar popup with a paste-and-check box. Remaining: a decision about how much page text to send, since pages can be logged-in or private.

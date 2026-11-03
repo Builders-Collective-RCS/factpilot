@@ -132,6 +132,14 @@ function renderResult(answer) {
   }
 }
 
+// Scroll the result into view so it isn't hidden below the bottom of the popup.
+// block: "nearest" scrolls only as far as needed (and not at all if it is already visible).
+// People who ask their system to reduce motion get an instant jump instead of a smooth scroll.
+function scrollToResult() {
+  const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  result.scrollIntoView({ block: "nearest", behavior: reduceMotion ? "auto" : "smooth" });
+}
+
 checkButton.addEventListener("click", async () => {
   if (running || !input.value.trim()) return;
   running = true;
@@ -152,6 +160,7 @@ checkButton.addEventListener("click", async () => {
   } finally {
     running = false;
     updateControls();
+    scrollToResult(); // the result or the error has been drawn by now
   }
 });
 
