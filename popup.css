@@ -7,6 +7,8 @@
   --muted: #57606a;
   --border: #d0d7de;
   --focus: #0969da;
+  --link: #0969da;
+  --error: #cf222e;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -16,6 +18,8 @@
     --muted: #9198a1;
     --border: #30363d;
     --focus: #4493f8;
+    --link: #4493f8;
+    --error: #ff7b72;
   }
 }
 
@@ -49,3 +53,52 @@ button:hover { filter: brightness(0.92); }
 
 /* A clear outline when the button is reached with the keyboard (Tab). */
 button:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+
+/* A button that can't be used yet (no text, or a check is running). */
+button:disabled { opacity: 0.5; cursor: not-allowed; }
+button:disabled:hover { filter: none; }
+
+/* The paste-and-check area under the "How to use" button. */
+.paste { margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--border); }
+label { display: block; margin-bottom: 6px; font-weight: 600; }
+textarea {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  padding: 8px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
+  resize: vertical;
+}
+textarea:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.counter { margin: 4px 0 8px; color: var(--muted); font-size: 12px; text-align: right; }
+
+/* The answer. Same look as the card on the page: a coloured badge, then short paragraphs. */
+#result { margin-top: 12px; }
+#result p { margin: 8px 0 0; }
+a { color: var(--link); text-decoration: underline; }
+a:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: 2px; }
+.error { color: var(--error); }
+.tip, .report { color: var(--muted); font-size: 12px; }
+.report a { color: var(--muted); }
+
+/* Same colours as the verdict badges on the card and on welcome.html. */
+.badge {
+  display: inline-block;
+  padding: 2px 10px;
+  border-radius: 999px;
+  color: #ffffff;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+.green { background: #1a7f37; }
+.red { background: #cf222e; }
+.orange { background: #bc4c00; }
+.blue { background: #0969da; }
+.grey { background: #57606a; }
+
+.privacy { margin: 12px 0 0; color: var(--muted); font-size: 12px; }

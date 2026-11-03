@@ -433,6 +433,52 @@ chrome.runtime.onInstalled.addListener((details) => {
 // below 30,000 or the timeout could never fire.
 const CHECK_TIMEOUT_MS = 25000;
 
+// Ask the Worker to fact-check a claim and return the cleaned reply (see readReply).
+// It throws if anything goes wrong; userMessageFor() turns that error into a message.
+// Both the right-click menu and the popup call this, so the request is built in one place.
+async function askWorker(claim, page) {
+  // fetch() makes an HTTP request (like requests.post). The secret goes in a header so
+  // the Worker knows the request comes from this extension. The host is allowed by
+  // "host_permissions" in manifest.json, which is why no CORS setup is needed.
+  const response = await fetch(FACTPILOT_URL + "/check", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "X-FactPilot-Key": FACTPILOT_SECRET
+    },
+    body: JSON.stringify({ claim: prepareClaim(claim), page: trimPage(page) }),
+    // AbortSignal.timeout(ms) makes a signal that cancels the request after ms
+    // milliseconds; fetch() then throws an error whose name is "TimeoutError".
+    signal: AbortSignal.timeout(CHECK_TIMEOUT_MS)
+  });
+
+  if (!response.ok) {
+    // Log only the status, never the response body.
+    console.error("FactPilot proxy error: HTTP " + response.status);
+    throw new Error(errorMessageForStatus(response.status));
+  }
+
+  // If the body is not JSON, data stays null and readReply() rejects it below.
+  let data = null;
+  try {
+    data = await response.json();
+  } catch (e) {
+    // The timeout signal also covers reading the body, so let that error through.
+    // Any other failure here just means the body was not JSON.
+    if (e.name === "TimeoutError") throw e;
+  }
+  return readReply(data);
+}
+
+// Pick the message to show the user for an error thrown by askWorker(): a timeout (see
+// AbortSignal.timeout above), then a network failure (fetch() throws a TypeError),
+// otherwise the message of the Error thrown by askWorker() itself.
+function userMessageFor(error) {
+  if (error.name === "TimeoutError") return "The check took too long. Try again.";
+  if (error instanceof TypeError) return "Couldn't reach the fact-check service. Check your connection.";
+  return error.message;
+}
+
 // Every click gets the next number from this counter. latestRequest remembers, for each
 // tab, the number of the newest check. A Map is like a Python dict: here it maps
 // tab id -> request number. (Global variables are lost if Chrome restarts the service
@@ -489,37 +535,8 @@ chrome.contextMenus.onClicked.addListener(async (info, tab) => {
     });
     const page = injection.result;
 
-    // fetch() makes an HTTP request (like requests.post). The secret goes in a header so
-    // the Worker knows the request comes from this extension. The host is allowed by
-    // "host_permissions" in manifest.json, which is why no CORS setup is needed.
-    const response = await fetch(FACTPILOT_URL + "/check", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "X-FactPilot-Key": FACTPILOT_SECRET
-      },
-      body: JSON.stringify({ claim: prepareClaim(info.selectionText), page: trimPage(page) }),
-      // AbortSignal.timeout(ms) makes a signal that cancels the request after ms
-      // milliseconds; fetch() then throws an error whose name is "TimeoutError".
-      signal: AbortSignal.timeout(CHECK_TIMEOUT_MS)
-    });
-
-    if (!response.ok) {
-      // Log only the status, never the response body.
-      console.error("FactPilot proxy error: HTTP " + response.status);
-      throw new Error(errorMessageForStatus(response.status));
-    }
-
-    // If the body is not JSON, data stays null and readReply() rejects it below.
-    let data = null;
-    try {
-      data = await response.json();
-    } catch (e) {
-      // The timeout signal also covers reading the body, so let that error through.
-      // Any other failure here just means the body was not JSON.
-      if (e.name === "TimeoutError") throw e;
-    }
-    const reply = readReply(data);
+    // Ask the Worker (see askWorker above); this throws if the check fails.
+    const reply = await askWorker(info.selectionText, page);
 
     // If the user started a newer check on this tab while we were waiting, the panel
     // now belongs to that newer check. Showing this older answer would overwrite the
@@ -551,14 +568,7 @@ chrome.contextMenus.onClicked.addListener(async (info, tab) => {
     // panel of the newer one.
     if (latestRequest.get(tab.id) !== id) return;
 
-    // Pick the message: a timeout (see AbortSignal.timeout above), then a network
-    // failure (fetch() throws a TypeError), otherwise the message of the Error thrown above.
-    let userMessage = error.message;
-    if (error.name === "TimeoutError") {
-      userMessage = "The check took too long. Try again.";
-    } else if (error instanceof TypeError) {
-      userMessage = "Couldn't reach the fact-check service. Check your connection.";
-    }
+    const userMessage = userMessageFor(error);
 
     // Show the error inside the panel. Pages that block injection (like
     // chrome://extensions) can't show it; ignore that.
@@ -572,4 +582,40 @@ chrome.contextMenus.onClicked.addListener(async (info, tab) => {
       // Nothing more we can do on this page.
     }
   }
+});
+
+// ---- Text pasted into the popup -----------------------------------------------
+// The popup is a separate page that can't call the Worker itself (the secret in config.js
+// is loaded here), so it sends the pasted text to this service worker as a message.
+
+// Fact-check pasted text the same way as a selection, but with no page context (a pasted
+// text has no page). Always returns an object for the popup instead of throwing:
+// { ok: true, reply, tip, feedbackUrl } or { ok: false, message }.
+async function checkPastedText(text) {
+  const claim = typeof text === "string" ? text.trim() : "";
+  if (!claim) return { ok: false, message: "Paste some text to check first." };
+
+  try {
+    const reply = await askWorker(claim, { title: "", url: "", published: "", text: "" });
+    return {
+      ok: true,
+      reply,
+      tip: tipFor(claim, reply.verdict),
+      feedbackUrl: buildFeedbackUrl(claim, reply, "")
+    };
+  } catch (error) {
+    // Only the error is logged, never the pasted text or the Worker's answer.
+    console.error("Fact check failed:", error);
+    return { ok: false, message: userMessageFor(error) };
+  }
+}
+
+// Runs when the popup sends a message. Messages of any other kind, or from anywhere other
+// than this extension, are ignored. sendResponse is how we answer; because the answer is
+// ready only after the Worker replies, we return true, which tells Chrome to keep the
+// reply channel open. Without it the channel closes at once and the popup gets nothing.
+chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
+  if (sender.id !== chrome.runtime.id || !message || message.type !== "check-pasted-text") return;
+  checkPastedText(message.text).then(sendResponse);
+  return true;
 });
