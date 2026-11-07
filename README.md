@@ -1,6 +1,6 @@
 # FactPilot
 
-A Chrome extension that lets you select text on any webpage and get an AI-generated fact-check verdict.
+A Chrome extension that lets you select text on any webpage, or paste text into its toolbar popup, and get an AI-generated fact-check verdict. Live on the Chrome Web Store (unlisted) as version 0.1.4.
 
 ## How it works
 
@@ -9,6 +9,8 @@ A Chrome extension that lets you select text on any webpage and get an AI-genera
 3. A loading card appears right away. The extension sends the selected text and some page context (title, URL, publish date and article text) to the FactPilot Worker, a small Cloudflare Worker (`POST /check`)
 4. The Worker holds the Gemini API key as a secret. It builds the prompt on the server, asks Gemini (which runs a real Google Search behind the scenes) for a verdict in a fixed JSON format, checks the answer, and returns the verdict, justification, missing context and sources
 5. The loading card is replaced in place by the result. Errors also show inside the card
+
+**Toolbar popup (0.1.4).** For places where right-click doesn't work (Google Docs, for example), click the FactPilot icon in the toolbar, paste text into the box and press Check. The popup does not call the Worker itself: it sends the text to the service worker (`background.js`) with `chrome.runtime.sendMessage`, which makes the same `/check` request (with no page details) and sends back the verdict, explanation, sources and a tip. The result is shown in the popup. The popup also has a "How to use" button that reopens the welcome page.
 
 Users need no API key: the Gemini key lives only in the Worker.
 
@@ -26,6 +28,7 @@ Users need no API key: the Gemini key lives only in the Worker.
 - [x] 25-second timeout and a stale-result guard, so only the latest check per tab is shown
 - [x] Worker guardrails: shared-secret check, rate limit, size limits, and a cap on the reply length
 - [x] Toolbar popup (0.1.4): a "How to use" button and a paste-and-check box for places where right-click doesn't work, like Google Docs
+- [x] Published on the Chrome Web Store as 0.1.4 (unlisted), with a new screenshot and promo tile
 - [x] Tips worded to fit pasted text too, and a hint to turn on "Allow access to file URLs" for files on your computer (in the blocked-page tooltip and on the welcome page)
 
 **Not done:**
@@ -62,6 +65,7 @@ The extension talks to a deployed FactPilot Worker, not to Gemini directly. If s
    - Click "Load unpacked"
    - Select the project folder
    - Test by selecting text on any page and right-clicking "Fact Check"
+   - Also click the FactPilot toolbar icon, paste a sentence into the box and press Check
 
 ## Worker local testing (optional)
 
@@ -116,6 +120,7 @@ Each run prints an estimated cost and logs it to `testing/spend_log.jsonl` (giti
 - Settings come from `config.js` (gitignored; copy from `config.example.js`): `FACTPILOT_URL` and `FACTPILOT_SECRET`, not a Gemini key.
 - The shared secret is sent as the `X-FactPilot-Key` header. It ships inside the extension, so anyone who unpacks the extension can read it. It is only a speed bump, not real security. The real protections are on the Worker: the rate limit, the size limits, the fixed server-side prompt and schema, and the cap on reply length.
 - The result card is built with a closed Shadow DOM. Sources are clickable only when the URL is https, and open in a new tab. The request to the Worker has a 25-second timeout (below Chrome's 30-second limit for a service-worker fetch), and a stale-result guard drops an older answer when a newer check has started on the same tab.
+- The toolbar popup (`popup.html`, `popup.css`, `popup.js`) is a separate page with its own script. Chrome's extension policy blocks inline scripts, so its code lives in `popup.js`, and it builds the result with `textContent` (never `innerHTML`). It needs no extra permission. `MAX_CHARS` in `popup.js` and `maxlength` in `popup.html` (2000) must match the Worker's claim limit. A popup closes when it loses focus, so a check still running when you click away is lost.
 - The page URL is sent without its query string or fragment (only the origin and path), and only for http and https pages.
 - Permissions used and why:
   - `contextMenus` — adds the right-click option
@@ -134,6 +139,24 @@ Each run prints an estimated cost and logs it to `testing/spend_log.jsonl` (giti
 
 **Verdict labels:** TRUE, FALSE, MISLEADING, OUTDATED, UNCLEAR, OPINION, NOT_CHECKABLE.
 
+## Packaging and releasing
+
+1. Raise `version` in `manifest.json`.
+2. Run `python tools/package.py`. It builds `dist/factpilot-<version>.zip` (`dist/` is gitignored) and checks `config.js` first without printing its values. The script lists the files to include explicitly, so a new runtime file (like the popup files) must be added to `files` in `tools/package.py`, or it will be missing from the zip.
+3. Test the zip, not just the project folder: unzip it into a fresh folder outside the project, load it unpacked, try the popup (one paste check) and one right-click check, then delete the folder and remove the test extension. The zip contains the real `config.js`, so never share it or commit it.
+4. Upload the zip in the Chrome Web Store Developer Dashboard. If behavior changed, update the listing text, the test instructions and the Privacy practices answers too.
+5. The privacy policy page is not in this repo (it lives in the separate `factpilot-privacy` Worker). Update and redeploy it when what the extension sends changes.
+
+Line endings: the repo uses LF. Set `"files.eol": "\n"` in VS Code so editors on Windows don't save CRLF and create whole-file diffs.
+
+## Known limitations
+
+- The same text can get a different verdict on different runs, especially a pasted passage that quotes a myth.
+- Source quality varies: some results cite weak sites, and some answers show only the search queries.
+- Chrome blocks extensions on some pages (the Web Store, `chrome://` pages). Files on your computer work only after turning on "Allow access to file URLs" for FactPilot on the extensions page.
+- The rate limit counts per caller IP, so many people on one network (a school, for example) share it.
+- Page text is sent for context, so FactPilot should not be used on private or sensitive pages.
+
 ## Roadmap
 
 1. Evaluation harness (`testing/`): about 20 test cases built from articles (true, full lies, half-truths, misleading, outdated), each with an expected verdict and a handwritten justification. The model returns JSON `{verdict, justification}`. The script reports a score like 17/20, and a second model call grades the justification against the handwritten one. About 6 cases are held out and never used for tuning. — **Done, without the judge step** (justifications reviewed by hand; judge step deferred).
@@ -141,4 +164,4 @@ Each run prints an estimated cost and logs it to `testing/spend_log.jsonl` (giti
 3. Show cited sources, taken from the `url_citation` annotations in the response, not from model-written text. — **Done:** up to 3 sources, clickable (https only), or the search queries when there are no citations.
 4. Bring the winning prompt into the product: send page title, URL and article text, and parse the JSON response. — **Done:** the prompt now lives in the Worker, and the extension validates the Worker's reply.
 5. Experiment: missing context and base rates. Every number must come from a cited source, and "no reliable data found" is an allowed answer. Build it only if the experiment finds real, citable numbers.
-6. Later: the in-page panel is done (loading, result and error states, closing with Escape, and a "Report a problem" link added in 0.1.2). Version 0.1.3 added a welcome page that opens once on first install, short tips in the card for very long or very short selections, and a "!" toolbar badge on pages where Chrome blocks extensions. Version 0.1.4 added the toolbar popup with a paste-and-check box. Remaining: a decision about how much page text to send, since pages can be logged-in or private.
+6. Later: the in-page panel is done (loading, result and error states, closing with Escape, and a "Report a problem" link added in 0.1.2). Version 0.1.3 added a welcome page that opens once on first install, short tips in the card for very long or very short selections, and a "!" toolbar badge on pages where Chrome blocks extensions. Version 0.1.4 added the toolbar popup with a paste-and-check box and is live on the Chrome Web Store (unlisted). Remaining: a decision about how much page text to send, since pages can be logged-in or private, and a possible whole-article check (an idea for 0.2.0).
