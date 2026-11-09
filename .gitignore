@@ -17,3 +17,4 @@ worker/.wrangler
 dist/
 promo/
 Claude outputs/
+raw_*.txt
