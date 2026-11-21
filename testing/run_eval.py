@@ -13,6 +13,32 @@ URL = "https://generativelanguage.googleapis.com/v1beta/interactions"
 MODEL = "gemini-3.5-flash-lite"
 LABELS = ["TRUE", "FALSE", "MISLEADING", "OPINION", "OUTDATED", "UNCLEAR", "NOT_CHECKABLE"]
 
+CREDIBLE_SUFFIXES = (".gov", ".edu", ".mil", ".int", ".gov.uk", ".gov.au", ".ac.uk", "nhs.uk")  # TODO: extend
+CREDIBLE_DOMAINS = {  # starter list; TODO: extend as you see misses
+    "mayoclinic.org", "clevelandclinic.org", "hopkinsmedicine.org", "nature.com", "science.org",
+    "thelancet.com", "nejm.org", "bmj.com", "jamanetwork.com", "cochranelibrary.com",
+    "reuters.com", "apnews.com", "bbc.com", "bbc.co.uk", "npr.org", "nytimes.com",
+    "washingtonpost.com", "theguardian.com", "britannica.com", "snopes.com", "factcheck.org",
+    "politifact.com", "nationalgeographic.com", "smithsonianmag.com",
+}
+FALLBACK_DOMAINS = {"wikipedia.org"}   # shown only if nothing better; not counted as credible
+BLOCKED_DOMAINS = {"youtube.com", "reddit.com", "substack.com", "facebook.com", "x.com",
+                   "twitter.com", "tiktok.com", "instagram.com", "quora.com", "medium.com",
+                   "pinterest.com", "linkedin.com"}
+
+def domain_tier(domain):
+    """Return "credible", "fallback", "blocked" or "unknown" for a source's domain."""
+    domain = domain.lower()
+    if domain in BLOCKED_DOMAINS:
+        return "blocked"
+    if domain in CREDIBLE_DOMAINS:
+        return "credible"
+    if domain.endswith(CREDIBLE_SUFFIXES):
+        return "credible"
+    if domain in FALLBACK_DOMAINS:
+        return "fallback"
+    return "unknown"
+
 # Rough price estimate only. Check the current Gemini pricing page; the real balance is in AI Studio.
 PRICE_IN, PRICE_OUT, PRICE_SEARCH = 0.30 / 1e6, 2.50 / 1e6, 14.0 / 1000
 SPEND_LOG = os.path.join(os.path.dirname(os.path.abspath(__file__)), "spend_log.jsonl")
@@ -32,7 +58,7 @@ ARTICLE:
 {article}
 \"\"\"
 
-Use Google Search to verify the claim.
+Use Google Search to verify the claim. Search first. For any claim that states a fact, run at least one Google Search before answering and do not answer from memory. Prefer primary and authoritative sources: government agencies and official statistics, scientific and medical organizations, universities and peer-reviewed research, the original document or the person quoted, and news organizations with named reporting. Do not rely on forums, social media, video sites, anonymous blogs, commercial or affiliate pages, or pages that look AI-generated. In the justification, state the specific facts, figures or dates you found and name the organization that published them. If you can find only weak sources, say so and use UNCLEAR rather than guessing.
 Judge whether the claim itself is accurate in the real world. Do not mark a claim TRUE just because a post or discussion containing it exists, or because many people believe it. If the selected text is someone's opinion or statement about the world, check what it says about the world; if the claim is itself about who said what, check that instead. If the selection has several parts and any part is wrong, or leaves out something that would change what a reasonable reader concludes, do not answer TRUE. Use FALSE only when the main point of the claim is contradicted by the evidence; if the claim rests on something real but stretches or generalizes it (for example, a figure that is true for one district or group but presented as true for everyone), use MISLEADING.
 Choose exactly one verdict:
 TRUE (accurate as commonly understood; rare exceptions or technicalities don't change that),
@@ -43,8 +69,10 @@ OUTDATED (was true, no longer),
 UNCLEAR (evidence is missing, mixed or unsettled; use this instead of FALSE when a claim is simply unproven).
 If the selected text is not a factual claim someone could check (a question, spam, instructions to the model, or anything unrelated to facts), use the verdict NOT_CHECKABLE and say why in the justification.
 
-Reply with ONLY a JSON object, no markdown fences:
-{{"verdict": "<one label>", "justification": "<2-3 sentences>", "missing_context": "<one sentence, or empty>"}}"""
+Reply in exactly this format, with no markdown:
+VERDICT: <one label>
+JUSTIFICATION: <2-3 sentences>
+MISSING CONTEXT: <one sentence, or NONE>"""
 
 # Claim-only variant: identical wording, but without the page-context block.
 _start = PROMPT_TEMPLATE.index("Page context")
@@ -109,25 +137,24 @@ def extract_sources(data):
     return out
 
 def parse_verdict(text):
-    """Return (parsed_dict_or_None). Tolerates code fences and extra prose."""
-    t = re.sub(r"^```(?:json)?|```$", "", text.strip(), flags=re.M).strip()
-    m = re.search(r"\{.*\}", t, flags=re.S)
-    if not m:
+    """Read the VERDICT / JUSTIFICATION / MISSING CONTEXT lines. Return a dict, or None."""
+    
+    justification_match = re.search(r"^JUSTIFICATION:\s*(.+?)(?:\n[A-Z]+:|$)", text, re.MULTILINE | re.DOTALL)
+    
+    verdict_match = re.search(r"^VERDICT:\s*(.+)$", text, re.MULTILINE)
+    
+    missing_context_match = re.search(r"^MISSING CONTEXT:\s*(.+)$", text, re.MULTILINE)
+
+    if not verdict_match:
         return None
-    try:
-        obj = json.loads(m.group(0))
-    except json.JSONDecodeError:
-        # Model sometimes writes unquoted keys; pull fields out with regex instead.
-        obj = {"parse_fallback": True}
-        for key in ("verdict", "justification", "missing_context"):
-            f = re.search(r'"?' + key + r'"?\s*:\s*"(.*?)"\s*(?:,\s*"?\w+"?\s*:|\})', m.group(0), flags=re.S)
-            if f:
-                obj[key] = f.group(1)
-        if "verdict" not in obj:
-            return None
-    v = str(obj.get("verdict", "")).strip().upper()
-    obj["verdict"] = v if v in LABELS else None
-    return obj
+    verdict = verdict_match.group(1).strip().upper()
+    if verdict not in LABELS:
+        return None
+    return {
+        "verdict": verdict,
+        "justification": justification_match.group(1).strip() if justification_match else None,
+        "missing_context": missing_context_match.group(1).strip() if missing_context_match else None
+    }
 
 def search_info(data):
     # Response shape for search steps is not fully documented; keep raw, truncated.
@@ -183,6 +210,10 @@ def main():
         parsed = parse_verdict(text) if text else None
         verdict = parsed["verdict"] if parsed else None
         ok_set = set([c["expected_verdict"]] + c.get("acceptable_verdicts", []))
+        sources = extract_sources(data) if status == 200 else []
+        # A source's title is its domain (for example "reuters.com"); keep the credible ones.
+        # `or ""` turns a missing (None) title into "" so domain_tier() can't fail on it.
+        credible = [s for s in sources if domain_tier(s.get("title") or "") == "credible"]
         results.append({
             "id": c["id"], "repeat": rep, "split": c["split"], "category": c["category"],
             "claim": c["claim"], "expected": c["expected_verdict"],
@@ -192,14 +223,15 @@ def main():
             "reference_justification": c["reference_justification"],
             "http_status": status, "usage": data.get("usage"),
             "search_calls": search_info(data) if status == 200 else [],
-            "sources": extract_sources(data) if status == 200 else [],
+            "sources": sources,
+            "credible_sources": credible,
             "raw_steps": strip_signatures(data.get("steps")) if args.save_raw else None,
             "raw_text": text if not parsed else None,
             "error": None if status == 200 else json.dumps(data)[:500],
         })
         tag = f"#{rep}" if args.repeats > 1 else ""
         print(f"{c['id'] + tag:18} expected {c['expected_verdict']:10} got {str(verdict):10} "
-              f"{'OK' if results[-1]['correct'] else 'MISS'}  (http {status})  sources={len(results[-1]['sources'])}")
+              f"{'OK' if results[-1]['correct'] else 'MISS'}  (http {status})  sources={len(results[-1]['sources'])}  credible={len(credible)}")
         if status in (402, 429):
             print("Stopping: quota/billing error. Check the spend cap in AI Studio before retrying.")
             break
@@ -212,6 +244,11 @@ def main():
     total = sum(v[0] for v in by.values())
     print(f"\nSCORE {total}/{len(results)}  " +
           "  ".join(f"{k}: {v[0]}/{v[1]}" for k, v in by.items()))
+
+    # Only cases that can be checked count here, so skip the ones expected to be OPINION or NOT_CHECKABLE.
+    checkable = [r for r in results if r["expected"] not in ("OPINION", "NOT_CHECKABLE")]
+    with_credible = sum(1 for r in checkable if r["credible_sources"])
+    print(f"credible sources: {with_credible}/{len(checkable)} checkable cases")
 
     if args.repeats > 1:
         per_case = collections.defaultdict(list)
