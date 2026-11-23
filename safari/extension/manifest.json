@@ -1,0 +1,22 @@
+{
+  "manifest_version": 3,
+  "name": "FactPilot",
+  "version": "0.1.4",
+  "description": "Right-click selected text or paste it into the popup for an AI fact-check with a verdict, explanation and sources when available.",
+  "icons": {
+    "16": "icons/icon16.png",
+    "32": "icons/icon32.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  },
+  "action": {
+    "default_title": "FactPilot",
+    "default_popup": "popup.html"
+  },
+  "permissions": ["contextMenus", "scripting", "activeTab"],
+  "host_permissions": ["https://factpilot-proxy.factpilot.workers.dev/*"],
+  "background": {
+    "scripts": ["config.js", "background.js"],
+    "persistent": false
+  }
+}
