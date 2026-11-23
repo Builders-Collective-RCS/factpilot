@@ -19,3 +19,8 @@ promo/
 Claude outputs/
 raw_*.txt
 run_*.json
+# Safari port
+safari/extension/config.js
+xcuserdata/
+DerivedData/
+*.xcuserstate
