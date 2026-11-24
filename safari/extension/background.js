@@ -146,12 +146,12 @@ function showPanel(data) {
   const close = document.createElement("button");
   close.className = "close";
   close.setAttribute("aria-label", "Close");
-  close.textContent = "×";
+  close.textContent = "\u00d7";
   close.addEventListener("click", () => host.remove());
   card.appendChild(close);
 
   // Escape closes the card. The listener removes itself once the card is gone (closed with
-  // Escape, with the × button, or replaced by a newer card), so old listeners don't pile up.
+  // Escape, with the \u00d7 button, or replaced by a newer card), so old listeners don't pile up.
   // We don't call preventDefault or stopPropagation, so the page still gets the key too.
   const onKeydown = (event) => {
     if (!host.isConnected) {
@@ -176,7 +176,7 @@ function showPanel(data) {
     const spinner = document.createElement("span");
     spinner.className = "spinner";
     const label = document.createElement("span");
-    label.textContent = "Checking…";
+    label.textContent = "Checking\u2026";
     row.appendChild(spinner);
     row.appendChild(label);
     card.appendChild(row);
@@ -226,7 +226,7 @@ function showPanel(data) {
     label.textContent = "Sources: ";
     p.appendChild(label);
     data.sources.slice(0, 3).forEach((source, i) => {
-      if (i > 0) p.appendChild(document.createTextNode(" · "));
+      if (i > 0) p.appendChild(document.createTextNode(" \u00b7 "));
       // Only https links become clickable; anything else (javascript:, http:, garbage) stays plain text.
       let safeUrl = null;
       try {

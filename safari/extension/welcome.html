@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Welcome to FactPilot</title>
   <link rel="stylesheet" href="welcome.css">
 </head>
@@ -10,14 +10,20 @@
   <main>
     <h1>Welcome to FactPilot</h1>
 
-    <ol class="steps">
+    <!-- popup.js sets a class on <body>; welcome.css shows the list that fits the platform. -->
+    <ol class="steps desktop-only">
       <li>Select a sentence on any page.</li>
       <li>Right-click it.</li>
       <li>Choose "Fact Check".</li>
     </ol>
+    <ol class="steps ios-only">
+      <li>Select a sentence on a page.</li>
+      <li>Tap the menu button next to the address bar, then choose FactPilot.</li>
+      <li>Tap Check.</li>
+    </ol>
     <p class="tip">Select one claim at a time. Shorter works better.</p>
-    <p class="tip">On some pages, like the Chrome Web Store, Chrome blocks extensions. A ! appears on the FactPilot toolbar icon when that happens (pin the icon from the puzzle-piece menu to see it).</p>
-    <p class="tip">Opened a file from your computer? Turn on 'Allow access to file URLs' for FactPilot on the extensions page.</p>
+    <p class="tip chrome-only">On some pages, like the Chrome Web Store, Chrome blocks extensions. A ! appears on the FactPilot toolbar icon when that happens (pin the icon from the puzzle-piece menu to see it).</p>
+    <p class="tip chrome-only">Opened a file from your computer? Turn on 'Allow access to file URLs' for FactPilot on the extensions page.</p>
 
     <h2>What the verdicts mean</h2>
     <ul class="verdicts">
@@ -30,7 +36,11 @@
       <li><span class="badge grey">CAN'T CHECK</span> Not a factual claim someone could check.</li>
     </ul>
 
-    <p class="privacy">Page text and your selection are sent to FactPilot's server to do the check.</p>
+    <p class="privacy desktop-only">Page text and your selection are sent to FactPilot's server to do the check.</p>
+    <p class="privacy ios-only">Text you check is sent to FactPilot's server to do the check.</p>
   </main>
+
+  <!-- Only for the platform class on <body>; the popup part does not run here. -->
+  <script src="popup.js"></script>
 </body>
 </html>

@@ -35,6 +35,20 @@ h2 { margin: 32px 0 12px; font-size: 18px; }
 
 .tip { margin: 16px 0 0; color: var(--muted); }
 
+/* popup.js puts the class "ios" or "safari" on <body>. */
+.ios-only { display: none; }
+body.ios .ios-only { display: block; }
+body.ios .desktop-only { display: none; }
+body.ios .chrome-only,
+body.safari .chrome-only { display: none; }
+
+/* On iPhone, added to the body's own padding: room at the top so the title clears the status
+   bar, and at the bottom so the last line can scroll above Safari's floating toolbar. */
+body.ios main {
+  padding-top: max(20px, env(safe-area-inset-top));
+  padding-bottom: calc(96px + env(safe-area-inset-bottom));
+}
+
 .verdicts { margin: 0; padding: 0; list-style: none; }
 .verdicts li { display: flex; align-items: baseline; padding: 8px 0; border-top: 1px solid var(--border); }
 .verdicts li:last-child { border-bottom: 1px solid var(--border); }
