@@ -1,3 +1,25 @@
+// ---- Platform ------------------------------------------------------------------------
+// This file is loaded by popup.html and by welcome.html (which only needs this first part).
+// They share one file because the Xcode project lists every extension file by name, so a
+// new script would be missing from the app until it is added there too.
+
+// iOS Safari has no context menus, so chrome.contextMenus is undefined there. The user agent
+// is only a fallback. This copy of the extension is Safari-only, so anything else is
+// Safari on a Mac.
+function isIOS() {
+  return typeof chrome.contextMenus === "undefined" || /iPhone|iPad/.test(navigator.userAgent);
+}
+
+// The CSS files use this class to adapt. The script is at the end of <body>, so body exists.
+document.body.classList.add(isIOS() ? "ios" : "safari");
+
+// welcome.html has no text box, so the popup code below starts only in popup.html.
+if (document.getElementById("claim")) startPopup();
+
+// ---- Popup ---------------------------------------------------------------------------
+// (The body of this function is not indented, to stay easy to compare with the Chrome popup.js.)
+function startPopup() {
+
 // Runs inside the popup (the small window that opens when the toolbar icon is clicked).
 // This is a normal web page, so unlike background.js it can see its own buttons.
 // getElementById finds the button in popup.html by its id.
@@ -57,7 +79,7 @@ function addLine(label, value, className) {
   result.appendChild(p);
 }
 
-// Replace the result with one message. role="status" (for "Checking…") is announced by
+// Replace the result with one message. role="status" (for "Checking...") is announced by
 // screen readers politely; role="alert" (for errors) is announced straight away.
 function showMessage(text, role) {
   result.replaceChildren();
@@ -89,7 +111,7 @@ function renderResult(answer) {
     label.textContent = "Sources: ";
     p.appendChild(label);
     sources.forEach((source, i) => {
-      if (i > 0) p.appendChild(document.createTextNode(" · "));
+      if (i > 0) p.appendChild(document.createTextNode(" \u00b7 "));
       // Only https links become clickable; anything else stays plain text.
       let safeUrl = null;
       try {
@@ -144,7 +166,7 @@ checkButton.addEventListener("click", async () => {
   if (running || !input.value.trim()) return;
   running = true;
   updateControls();
-  showMessage("Checking…", "status");
+  showMessage("Checking\u2026", "status");
 
   try {
     // The answer is { ok: true, reply, tip, feedbackUrl } or { ok: false, message }.
@@ -165,3 +187,35 @@ checkButton.addEventListener("click", async () => {
 });
 
 updateControls(); // sets the counter to "0 / 2000" and keeps Check disabled while empty
+
+// ---- Selected text -------------------------------------------------------------------
+// Fill the box with the text selected on the page. Nothing is sent until Check is pressed.
+// activeTab (granted when the popup is opened) is what allows reading the page.
+const selectionNote = document.getElementById("selection-note");
+
+async function useSelection() {
+  let selected = "";
+  try {
+    const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+    const [injection] = await chrome.scripting.executeScript({
+      target: { tabId: tab.id },
+      func: () => window.getSelection().toString() // runs INSIDE the web page
+    });
+    selected = String(injection.result || "").trim().slice(0, MAX_CHARS);
+  } catch (e) {
+    return; // a page the extension can't read: leave the box empty and show no error
+  }
+  // Don't overwrite anything typed or pasted while we were waiting.
+  if (!selected || input.value) return;
+  input.value = selected;
+  selectionNote.textContent = "Using your selected text";
+  selectionNote.hidden = false;
+  updateControls();
+}
+
+// Once the text is edited, the note may no longer be true.
+input.addEventListener("input", () => { selectionNote.hidden = true; });
+
+useSelection();
+
+} // end of startPopup

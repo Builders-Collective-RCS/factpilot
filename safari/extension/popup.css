@@ -102,3 +102,22 @@ a:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; border-r
 .grey { background: #57606a; }
 
 .privacy { margin: 12px 0 0; color: var(--muted); font-size: 12px; }
+
+/* "Using your selected text", shown above the box when it was filled from the page. */
+.note { margin: 0 0 6px; color: var(--muted); font-size: 12px; }
+
+/* popup.js puts the class "ios" or "safari" on <body>. */
+.ios-only { display: none; }
+body.ios .ios-only { display: block; }
+body.ios .desktop-only { display: none; }
+
+/* iOS decides how wide the popup is, so fill it. Text of 16px or more in the box also stops
+   iOS from zooming in when the box is tapped. Buttons are at least 44px tall for fingers. */
+body.ios { width: auto; padding: 20px 16px; font-size: 17px; }
+body.ios h1 { font-size: 22px; }
+body.ios button { min-height: 44px; }
+body.ios .note,
+body.ios .counter,
+body.ios .tip,
+body.ios .report,
+body.ios .privacy { font-size: 14px; }

@@ -2,22 +2,26 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>FactPilot</title>
   <link rel="stylesheet" href="popup.css">
 </head>
 <body>
   <h1>FactPilot</h1>
-  <p>Select text on a page, right-click, then choose Fact Check.</p>
+  <!-- popup.js sets a class on <body>; popup.css shows the line that fits the platform. -->
+  <p class="desktop-only">Select text on a page, right-click, then choose Fact Check.</p>
+  <p class="ios-only">Select text on a page, open FactPilot, then tap Check.</p>
   <button type="button" id="how-to-use">How to use</button>
 
   <!-- For places where select + right-click doesn't work (Google Docs, PDFs, ...). -->
   <section class="paste">
-    <label for="claim">Or paste text to check</label>
+    <label for="claim"><span class="desktop-only">Or paste text to check</span><span class="ios-only">Text to check</span></label>
+    <p class="note" id="selection-note" role="status" hidden></p>
     <textarea id="claim" rows="5" maxlength="2000"></textarea>
     <div class="counter" id="counter">0 / 2000</div>
     <button type="button" id="check" disabled>Check</button>
     <div id="result" aria-live="polite"></div>
-    <p class="privacy">Text you paste is sent to FactPilot's server to do the check.</p>
+    <p class="privacy">Text you check is sent to FactPilot's server to do the check.</p>
   </section>
 
   <!-- Manifest V3 blocks inline scripts, so the code lives in popup.js. -->
