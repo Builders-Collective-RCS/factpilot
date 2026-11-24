@@ -52,6 +52,18 @@ Don't add broader permissions than a task actually requires.
 
 The prototype works end to end: select text, right-click Fact Check, a loading card appears right away and is replaced in place by the verdict (TRUE, FALSE, MISLEADING, OUTDATED, UNCLEAR, OPINION or NOT_CHECKABLE), justification, missing context and clickable sources (https only, up to 3, or the search queries when the model gives no citations), plus a small "Report a problem" link to a prefilled feedback form (0.1.2). The extension calls the Cloudflare Worker in `worker/`, which holds the Gemini key and does the fact-checking with Google Search grounding. Errors show inside the card (no `alert()`), and the request has a 25-second timeout and a stale-result guard, so only the latest check per tab is shown. The evaluation harness and prompt v1 (Roadmap items 1-2 in `README.md`) are done, and sources and the prompt are in the product (Roadmap items 3-4). Escape closes the card, and version 0.1.3 added a welcome page that opens once on first install, short tips in the card for very long or very short selections, and a "!" toolbar badge on pages where Chrome blocks extensions. Version 0.1.4 (live on the Chrome Web Store, unlisted) adds the toolbar popup (a "How to use" button and a paste-and-check box for places where right-click doesn't work, like Google Docs), tips worded to fit pasted text too, and a hint to turn on "Allow access to file URLs" for files on your computer. What remains in Roadmap item 6: a decision about how much page text to send, since pages can be logged-in or private. See the "Status" and "Roadmap" sections in `README.md` for the full order of what's built versus what's still open. Keep `README.md` in sync if you complete a Roadmap item.
 
+## Safari port
+
+The Safari version (macOS and iOS) lives in `safari/`; see `safari/README.md` for build steps.
+
+- `safari/extension/` is a separate copy of the extension. Change the Chrome files at the repo root and the Safari files separately: a change to one does not reach the other.
+- The Safari manifest uses `"background": {"scripts": ["config.js", "background.js"], "persistent": false}`. Never copy it to the Chrome manifest, and never switch it back to `service_worker`.
+- All text files in `safari/extension/` must stay ASCII-only (use `\u` escapes in JavaScript or HTML entities in HTML); Safari garbles non-ASCII characters.
+- iOS is detected by `chrome.contextMenus` being undefined (`isIOS` in `popup.js`, with the user agent as a fallback). `popup.js` gives `body` the class `ios` or `safari`, and the `ios-only` / `desktop-only` classes switch the text.
+- The Xcode project lists each extension file by name, so a new file needs an Xcode project change. That is why `welcome.html` loads `popup.js` instead of its own script.
+- `safari/extension/config.js` is gitignored. Never commit a development team or a test bundle identifier from the Xcode project; run `git restore safari/FactPilot` before committing. (That discards every uncommitted change in the folder, so if you changed the project on purpose, remove only the team and identifier lines instead.)
+- The bundle identifier `com.example.factpilot` is a placeholder until release.
+
 ## Releasing
 
 - Raise `version` in `manifest.json`, then run `python tools/package.py` to build `dist/factpilot-<version>.zip`.

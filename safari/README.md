@@ -59,6 +59,37 @@ xcodebuild -project FactPilot.xcodeproj -scheme "FactPilot (iOS)" -sdk iphonesim
 On iOS (simulator or device): Settings → Apps → Safari → Extensions → FactPilot → turn it on and allow
 websites. iOS Safari has no right-click menu, so use the popup's paste-and-check box there.
 
+## 4. iPhone
+
+To run FactPilot on a real iPhone:
+
+1. Connect the phone to the Mac once with a data cable (not a charge-only one), and tap **Trust** when the
+   phone asks whether to trust this Mac.
+2. On the phone: Settings → Privacy & Security → **Developer Mode**: turn it on. The phone restarts.
+3. In Xcode, open `safari/FactPilot/FactPilot.xcodeproj`. For `FactPilot (iOS)` and
+   `FactPilot Extension (iOS)`, open Signing & Capabilities and choose your own Personal Team. Don't commit
+   this: run `git restore safari/FactPilot` before committing (it discards all uncommitted changes in that
+   folder).
+4. Pick the `FactPilot (iOS)` scheme, choose your phone as the destination and press Run (⌘R).
+5. If the phone won't open the app: Settings → General → VPN & Device Management, choose your developer
+   account and trust it. Then press Run again.
+6. Settings → Apps → Safari → Extensions → FactPilot: turn it on and allow websites.
+
+To use it: select text on a page, tap the menu button next to the address bar, choose **FactPilot**, then tap
+**Check**. The popup fills in the selected text, and nothing is sent until you tap Check.
+
+## Known limitations
+
+- iOS Safari has no right-click menu, so on the iPhone checks go through the popup.
+- Sources are often missing. The result may show only what was searched for.
+- The manifest description still mentions right-click, also on iOS.
+- Not published yet. You have to build it yourself in Xcode.
+
+## Troubleshooting
+
+If the phone shows old behavior, check that Xcode opened `safari/FactPilot` in this repo (not another copy of
+the project), then delete the FactPilot app from the phone and run it again from Xcode.
+
 ## Regenerating the Xcode project
 
 Only do this if you need to. It overwrites `FactPilot/`:

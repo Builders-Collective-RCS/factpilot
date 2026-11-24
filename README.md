@@ -67,6 +67,10 @@ The extension talks to a deployed FactPilot Worker, not to Gemini directly. If s
    - Test by selecting text on any page and right-clicking "Fact Check"
    - Also click the FactPilot toolbar icon, paste a sentence into the box and press Check
 
+## Safari (macOS and iPhone)
+
+The Safari version of FactPilot lives in `safari/`. It works on Safari on a Mac and on an iPhone, and is not published yet. See `safari/README.md` for the build steps.
+
 ## Worker local testing (optional)
 
 1. `cd worker` and `npm install`
