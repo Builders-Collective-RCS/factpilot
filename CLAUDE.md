@@ -61,7 +61,7 @@ The Safari version (macOS and iOS) lives in `safari/`; see `safari/README.md` fo
 - All text files in `safari/extension/` must stay ASCII-only (use `\u` escapes in JavaScript or HTML entities in HTML); Safari garbles non-ASCII characters.
 - iOS is detected by `chrome.contextMenus` being undefined (`isIOS` in `popup.js`, with the user agent as a fallback). `popup.js` gives `body` the class `ios` or `safari`, and the `ios-only` / `desktop-only` classes switch the text.
 - The Xcode project lists each extension file by name, so a new file needs an Xcode project change. That is why `welcome.html` loads `popup.js` instead of its own script.
-- `safari/extension/config.js` is gitignored. Never commit a development team or a test bundle identifier from the Xcode project; run `git restore safari/FactPilot` before committing. (That discards every uncommitted change in the folder, so if you changed the project on purpose, remove only the team and identifier lines instead.)
+- `safari/extension/config.js` is gitignored. Never commit a development team or a test bundle identifier from the Xcode project; before committing, look at `git diff safari/FactPilot` and undo only those lines. Keep `ENABLE_OUTGOING_NETWORK_CONNECTIONS = YES` on the macOS extension target, because the extension needs it to reach the server.
 - The bundle identifier `com.example.factpilot` is a placeholder until release.
 
 ## Releasing
