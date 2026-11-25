@@ -13,6 +13,7 @@ if (typeof importScripts === "function") importScripts('config.js');
 // Limits used by tipFor() to decide when the result card shows a short tip.
 const TIP_LONG_SELECTION_CHARS = 600; // a selection longer than this gets the "one claim" tip
 const TIP_SHORT_SELECTION_CHARS = 25; // shorter than this, with an unhelpful verdict, gets the "full sentence" tip
+const MAX_CHARS = 2000; // longest selected text accepted; matches MAX_CHARS in content.js and popup.js (the Worker allows 2,100)
 
 // This function runs INSIDE the web page, not in the service worker.
 function readPage() {
@@ -673,6 +674,6 @@ async function checkSelectedText(text, tab) {
 // in). Answering when the check is done keeps Safari from stopping this script before that.
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   if (sender.id !== chrome.runtime.id || !sender.tab || !message || message.type !== "check-selected-text") return;
-  checkSelectedText(message.text, sender.tab).then(() => sendResponse());
+  checkSelectedText(typeof message.text === "string" ? message.text.slice(0, MAX_CHARS) : "", sender.tab).then(() => sendResponse());
   return true;
 });
