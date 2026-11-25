@@ -76,7 +76,10 @@ xcodebuild -project FactPilot.xcodeproj -scheme "FactPilot (iOS)" -sdk iphonesim
 4. Allow it on websites when Safari asks, or set it under "Edit Websites…".
 
 On iOS (simulator or device): Settings → Apps → Safari → Extensions → FactPilot → turn it on and allow
-websites. iOS Safari has no right-click menu, so use the popup's paste-and-check box there.
+websites. iOS Safari has no right-click menu, so use the floating button or the popup there.
+
+The floating "Fact Check" button (`extension/content.js`) appears only on https pages of websites you allow.
+To get it everywhere, choose Allow for all websites.
 
 ## 4. Test it
 
@@ -100,11 +103,14 @@ To run FactPilot on a real iPhone:
 6. Settings → Apps → Safari → Extensions → FactPilot: turn it on and allow websites.
 
 To use it: select text on a page, tap the menu button next to the address bar, choose **FactPilot**, then tap
-**Check**. The popup fills in the selected text, and nothing is sent until you tap Check.
+**Check**. The popup fills in the selected text, and nothing is sent until you tap Check. Or, on https pages,
+tap the round floating button that appears while text is selected: it starts the check right away.
 
 ## Known limitations
 
-- iOS Safari has no right-click menu, so on the iPhone checks go through the popup.
+- iOS Safari has no right-click menu, so on the iPhone checks go through the floating button or the popup.
+- The floating button does not appear on http pages, inside iframes, or for text in input boxes. Like the
+  popup, it sends only the selected text, with no page context.
 - Sources are often missing. The result may show only what was searched for.
 - The manifest description still mentions right-click, also on iOS.
 - Not published yet. You have to build it yourself in Xcode.

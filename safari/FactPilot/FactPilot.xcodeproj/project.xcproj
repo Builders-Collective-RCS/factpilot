@@ -93,6 +93,12 @@
                 "FactPilot Extension (macOS)/resources",
               ],
             }, {
+              "path": "../../extension/content.js",
+              "target-membership": [
+                "FactPilot Extension (iOS)/resources",
+                "FactPilot Extension (macOS)/resources",
+              ],
+            }, {
               "path": "../../extension/config.js",
               "target-membership": [
                 "FactPilot Extension (iOS)/resources",

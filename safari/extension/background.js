@@ -641,3 +641,38 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   checkPastedText(message.text).then(sendResponse);
   return true;
 });
+
+// ---- The floating button (content.js) -----------------------------------------
+// Same check as the popup (checkPastedText, so no page text is sent), but the answer is
+// drawn with showPanel, the card on the page. The request number works as in onMenuClicked:
+// an older answer never replaces a newer check on the same tab.
+async function checkSelectedText(text, tab) {
+  const id = ++nextRequestId;
+  latestRequest.set(tab.id, id);
+  const draw = (data) => chrome.scripting.executeScript({
+    target: { tabId: tab.id },
+    func: showPanel,
+    args: [data]
+  });
+
+  try {
+    // If the card can't be drawn this throws, and nothing is sent to the Worker.
+    await draw({ state: "loading" });
+    const answer = await checkPastedText(text);
+    if (latestRequest.get(tab.id) !== id) return;
+    await draw(answer.ok
+      ? { state: "result", ...answer.reply, tip: answer.tip, feedbackUrl: answer.feedbackUrl }
+      : { state: "error", message: answer.message });
+  } catch (error) {
+    // Only the error is logged, never the selected text.
+    console.error("Fact check card failed:", error.name, error.message);
+  }
+}
+
+// Only accepts messages from this extension's content script (sender.tab is the tab it runs
+// in). Answering when the check is done keeps Safari from stopping this script before that.
+chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
+  if (sender.id !== chrome.runtime.id || !sender.tab || !message || message.type !== "check-selected-text") return;
+  checkSelectedText(message.text, sender.tab).then(() => sendResponse());
+  return true;
+});
