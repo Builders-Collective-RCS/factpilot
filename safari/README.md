@@ -16,6 +16,10 @@ are kept as separate copies on purpose.
 
 (The converter warns that Safari doesn't support `persistent`. That warning is expected and harmless.)
 
+## Before you start
+
+You need a Mac with Xcode installed, and an Apple ID added in Xcode > Settings > Accounts.
+
 ## 1. Add config.js
 
 `extension/config.js` holds `FACTPILOT_URL` and `FACTPILOT_SECRET`. It is git-ignored and must stay that
@@ -29,6 +33,9 @@ cp config.js safari/extension/config.js
 cp config.example.js safari/extension/config.js
 ```
 
+If you don't have a Chrome config, ask the project owner for the two values privately. Never paste them into
+chat or commit them.
+
 Check that it is ignored: `git check-ignore -v safari/extension/config.js` should print a `.gitignore` rule.
 The Xcode project already lists `config.js` as a resource. Without the file the build fails.
 
@@ -36,9 +43,21 @@ The Xcode project already lists `config.js` as a resource. Without the file the 
 
 1. Open `safari/FactPilot/FactPilot.xcodeproj`.
 2. For each target (`FactPilot (macOS)`, `FactPilot Extension (macOS)`, and the iOS ones), open
-   Signing & Capabilities and pick your Team.
+   Signing & Capabilities and pick your Team. On each platform, the app target and the extension target must
+   use the same Team. A different Team gives the error "Embedded binary is not signed with the same
+   certificate as the parent app".
 3. Pick the `FactPilot (macOS)` scheme and "My Mac" (or `FactPilot (iOS)` and a simulator or device),
    then press Run (⌘R). The FactPilot app opens. Its job is to install the extension.
+
+`com.example.factpilot` may already be taken by another team. For local testing, change the bundle identifier
+(app and extension) to something unique, for example `com.yourname.factpilot` and
+`com.yourname.factpilot.Extension`. Also update `extensionBundleIdentifier` in
+`FactPilot/Shared (App)/ViewController.swift` to match the extension, or the macOS app looks for the wrong
+extension.
+
+Don't commit team or bundle identifier changes. Before committing, look at `git diff safari/FactPilot` and
+undo only those lines. Keep ENABLE_OUTGOING_NETWORK_CONNECTIONS = YES on the macOS extension target, because
+the extension needs it to reach the server.
 
 From the command line (no signing, a quick check that it builds):
 
@@ -59,7 +78,14 @@ xcodebuild -project FactPilot.xcodeproj -scheme "FactPilot (iOS)" -sdk iphonesim
 On iOS (simulator or device): Settings → Apps → Safari → Extensions → FactPilot → turn it on and allow
 websites. iOS Safari has no right-click menu, so use the popup's paste-and-check box there.
 
-## 4. iPhone
+## 4. Test it
+
+Select a sentence on a page, right-click and choose **Fact Check**. A verdict card should appear. "Couldn't
+reach the fact-check service" means the request failed: check your connection, that `FACTPILOT_URL` is right,
+and that the extension is allowed to reach the service. "Can't find variable: FACTPILOT_URL" means `config.js`
+is not loading.
+
+## 5. iPhone
 
 To run FactPilot on a real iPhone:
 
@@ -67,9 +93,7 @@ To run FactPilot on a real iPhone:
    phone asks whether to trust this Mac.
 2. On the phone: Settings → Privacy & Security → **Developer Mode**: turn it on. The phone restarts.
 3. In Xcode, open `safari/FactPilot/FactPilot.xcodeproj`. For `FactPilot (iOS)` and
-   `FactPilot Extension (iOS)`, open Signing & Capabilities and choose your own Personal Team. Don't commit
-   this: run `git restore safari/FactPilot` before committing (it discards all uncommitted changes in that
-   folder).
+   `FactPilot Extension (iOS)`, open Signing & Capabilities and choose your own Personal Team.
 4. Pick the `FactPilot (iOS)` scheme, choose your phone as the destination and press Run (⌘R).
 5. If the phone won't open the app: Settings → General → VPN & Device Management, choose your developer
    account and trust it. Then press Run again.
@@ -89,6 +113,10 @@ To use it: select text on a page, tap the menu button next to the address bar, c
 
 If the phone shows old behavior, check that Xcode opened `safari/FactPilot` in this repo (not another copy of
 the project), then delete the FactPilot app from the phone and run it again from Xcode.
+
+If Safari lists FactPilot twice, quit Safari and Xcode, run
+`rm -rf ~/Library/Developer/Xcode/DerivedData/FactPilot*`, rebuild, and uninstall any leftover entry in
+Safari > Settings > Extensions.
 
 ## Regenerating the Xcode project
 
