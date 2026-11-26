@@ -552,11 +552,11 @@ function stripUrl(value) {
   }
 }
 
-// The "Report a problem" Google Form. The entry.NNN numbers are the form's question ids.
 // The link added to shared results. This page must exist (with a title, description and image)
 // before release.
 const SHARE_URL = "https://factpilot.com";
 
+// The "Report a problem" Google Form. The entry.NNN numbers are the form's question ids.
 const FEEDBACK_FORM_URL = "https://docs.google.com/forms/d/e/1FAIpQLSdj9YW37vM3BfB5JyCwbuULlXIajAkcMN7ZSAbRzBUvQx5VJA/viewform";
 
 // Build the link that opens the feedback form with the claim, verdict, explanation and
