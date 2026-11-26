@@ -78,8 +78,23 @@ xcodebuild -project FactPilot.xcodeproj -scheme "FactPilot (iOS)" -sdk iphonesim
 On iOS (simulator or device): Settings → Apps → Safari → Extensions → FactPilot → turn it on and allow
 websites. iOS Safari has no right-click menu, so use the floating button or the popup there.
 
-The floating "Fact Check" button (`extension/content.js`) appears only on https pages of websites you allow.
-To get it everywhere, choose Allow for all websites.
+### The floating button
+
+`extension/content.js` adds a round FactPilot button to https pages. It still needs website access: it
+appears only on websites you allow, so to get it everywhere, choose Allow for all websites.
+
+- It stays on screen and can be dragged anywhere on the visible screen, up to 10px from each edge (plus the
+  safe areas). It starts near the bottom-right corner. A press that moves more than 6px is a drag, never a tap.
+  Resizing, rotating, zooming or Safari's toolbar only pull it inside when needed; it then goes back to where
+  you put it. The position is kept per page only, because the extension has no storage permission.
+- With text selected, it pulses gently. One tap checks the selected text, and the text stays selected.
+- With nothing selected, a tap turns on "tap a paragraph" mode: the button turns into an X, the paragraphs
+  on screen are tinted, and tapping one checks it (links in it don't open). The mode stays on for the next
+  paragraph and ends with the X, Escape, a new selection or leaving the page.
+- The result card has a Share button that opens the share sheet (or copies the text if there is none). It
+  shares the site name, the claim, the verdict, the explanation and the source sites, never the page address.
+- On iPhone and iPad (touch screens) the card is a sheet at the bottom of the screen; on the Mac it is a card at
+  the top right. On the sheet, the X has a 44px tap area and stays above the card's animated content.
 
 ## 4. Test it
 
@@ -104,13 +119,15 @@ To run FactPilot on a real iPhone:
 
 To use it: select text on a page, tap the menu button next to the address bar, choose **FactPilot**, then tap
 **Check**. The popup fills in the selected text, and nothing is sent until you tap Check. Or, on https pages,
-tap the round floating button that appears while text is selected: it starts the check right away.
+select text and tap the round floating button, or tap the button and then tap a paragraph (see "The floating
+button" above): both start the check right away.
 
 ## Known limitations
 
 - iOS Safari has no right-click menu, so on the iPhone checks go through the floating button or the popup.
-- The floating button does not appear on http pages, inside iframes, or for text in input boxes. Like the
-  popup, it sends only the selected text, with no page context.
+- The floating button does not appear on http pages or inside iframes, and it never checks text in input boxes
+  or editable areas. Like the popup, it sends only the selected text or the tapped paragraph, with no page
+  context.
 - Sources are often missing. The result may show only what was searched for.
 - The manifest description still mentions right-click, also on iOS.
 - Not published yet. You have to build it yourself in Xcode.
