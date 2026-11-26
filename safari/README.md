@@ -90,7 +90,9 @@ appears only on websites you allow, so to get it everywhere, choose Allow for al
 - With text selected, it pulses gently. One tap checks the selected text, and the text stays selected.
 - With nothing selected, a tap turns on "tap a paragraph" mode: the button turns into an X, the paragraphs
   on screen are tinted, and tapping one checks it (links in it don't open). The mode stays on for the next
-  paragraph and ends with the X, Escape, a new selection or leaving the page.
+  paragraph and ends with the X, Escape, a new selection or leaving the page. A block with under 20 or over
+  6,000 characters doesn't count as a paragraph: it isn't tinted and a tap on it is ignored. Neither does a
+  block that only wraps other blocks (like the table cell around a list of stories); the blocks inside it do.
 - The result card has a Share button that opens the share sheet (or copies the text if there is none). It
   shares the site name, the claim, the verdict, the explanation and the source sites, never the page address.
 - On iPhone and iPad (touch screens) the card is a sheet at the bottom of the screen; on the Mac it is a card at
