@@ -50,6 +50,10 @@ function readPage() {
 function showPanel(data) {
   const existing = document.getElementById("factpilot-host");
   if (existing) existing.remove();
+  // On touch screens (no mouse to hover with) the card is a sheet at the bottom of the screen.
+  // When a card replaces another (loading -> result), the sheet doesn't slide in again.
+  const sheet = window.matchMedia("(hover: none)").matches;
+  const replacing = Boolean(existing);
 
   const host = document.createElement("div");
   host.id = "factpilot-host";
@@ -128,6 +132,111 @@ function showPanel(data) {
     @media (prefers-reduced-motion: reduce) {
       .spinner { animation: none; border-color: #0969da; }
     }
+
+    /* The FactPilot name and logo at the top of the card. */
+    .brand { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; padding-right: 28px; }
+    .brand-logo {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex: none;
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      background: #0b4a7e;
+      color: #ffffff;
+    }
+    .brand-logo svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; }
+    .brand-name { color: #0b4a7e; font-weight: 700; font-size: 15px; }
+
+    /* "Report a problem" on the left, Share on the right. */
+    .footer { display: flex; align-items: center; gap: 12px; margin-top: 12px; }
+    .footer p.report { margin: 0; }
+    .share {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      margin-left: auto;
+      padding: 10px 16px;
+      border: none;
+      border-radius: 999px;
+      background: #0b4a7e;
+      color: #ffffff;
+      font: 600 14px/1 system-ui, -apple-system, "Segoe UI", sans-serif;
+      cursor: pointer;
+      transition: transform .15s;
+    }
+    .share:active { transform: scale(.95); }
+    .share:focus-visible { outline: 2px solid #0969da; outline-offset: 2px; }
+    .share svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+
+    /* Touch screens: a sheet that slides up from the bottom over a dimmed page. */
+    .dim {
+      position: fixed;
+      inset: 0;
+      z-index: 2147483647;
+      background: rgba(0, 0, 0, .4);
+      animation: factpilot-fade-in .35s ease-out both;
+    }
+    .card.sheet {
+      top: auto;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      width: auto;
+      max-height: 85vh;
+      min-height: 250px;
+      padding: 10px 20px 34px;
+      border: none;
+      border-radius: 24px 24px 0 0;
+      box-shadow: 0 -6px 24px rgba(0, 0, 0, .13);
+      animation: factpilot-slide-up .45s cubic-bezier(.2, .8, .2, 1) both;
+    }
+    .grabber { width: 38px; height: 5px; margin: 0 auto 14px; border-radius: 3px; background: #ccc; }
+    .sheet .close {
+      top: 16px;
+      right: 16px;
+      width: 30px;
+      height: 30px;
+      padding: 0;
+      border-radius: 50%;
+      background: #eee;
+      color: #444;
+      font: 20px/30px system-ui, sans-serif;
+      /* The animated body below comes later in the page and gets its own layer, so it would
+         sit on top of this button and catch the taps. z-index keeps the button above it. */
+      z-index: 2;
+      touch-action: manipulation;
+      -webkit-tap-highlight-color: transparent;
+    }
+    /* An invisible frame 7px wide around the 30px circle: a 44px area that a finger can hit. */
+    .sheet .close::before { content: ""; position: absolute; inset: -7px; }
+    .sheet .body { animation: factpilot-rise .35s ease-out both; }
+    .sheet .badge { padding: 4px 14px; font-size: 13px; font-weight: 700; }
+    .sheet p { font-size: 15px; line-height: 1.45; }
+    .sheet p.searched { font-size: 13px; color: #555; }
+    .sheet p.tip, .sheet p.report { font-size: 12px; }
+    .big-spinner {
+      width: 34px;
+      height: 34px;
+      box-sizing: border-box;
+      margin: 56px auto 12px;
+      border: 3.5px solid rgba(11, 74, 126, .15);
+      border-top-color: #0b4a7e;
+      border-radius: 50%;
+      animation: factpilot-spin .8s linear infinite;
+    }
+    .sheet p.checking { margin: 0; text-align: center; color: #57606a; font-size: 14px; }
+    .dim.no-anim, .card.sheet.no-anim { animation: none; }
+    @keyframes factpilot-fade-in { from { opacity: 0; } }
+    @keyframes factpilot-slide-up { from { transform: translateY(105%); } }
+    @keyframes factpilot-rise { from { opacity: 0; transform: translateY(8px); } }
+    @media (prefers-reduced-motion: reduce) {
+      .card.sheet, .sheet .body { animation: factpilot-fade-in .2s ease-out both; }
+      .big-spinner { animation: none; border-color: #0b4a7e; }
+      .share { transition: none; }
+      .share:active { transform: none; }
+    }
   `;
   shadow.appendChild(style);
 
@@ -141,8 +250,34 @@ function showPanel(data) {
     NOT_CHECKABLE: "#57606a"
   };
 
+  // A tap on the dim layer closes the sheet, like the \u00d7 button.
+  if (sheet) {
+    const dim = document.createElement("div");
+    dim.className = "dim" + (replacing ? " no-anim" : "");
+    dim.addEventListener("click", () => host.remove());
+    shadow.appendChild(dim);
+  }
+
   const card = document.createElement("div");
-  card.className = "card";
+  card.className = "card" + (sheet ? " sheet" : "") + (sheet && replacing ? " no-anim" : "");
+  if (sheet) {
+    const grabber = document.createElement("div");
+    grabber.className = "grabber";
+    card.appendChild(grabber);
+  }
+
+  // Draws an SVG icon from [tag, attributes] parts (this function can't share code with content.js).
+  const icon = (viewBox, parts) => {
+    const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    svg.setAttribute("viewBox", viewBox);
+    svg.setAttribute("aria-hidden", "true");
+    for (const [tag, attributes] of parts) {
+      const part = document.createElementNS("http://www.w3.org/2000/svg", tag);
+      for (const [name, value] of Object.entries(attributes)) part.setAttribute(name, value);
+      svg.appendChild(part);
+    }
+    return svg;
+  };
 
   const close = document.createElement("button");
   close.className = "close";
@@ -166,21 +301,52 @@ function showPanel(data) {
   };
   document.addEventListener("keydown", onKeydown);
 
+  // Everything below the close button goes in body (on the sheet it fades in).
+  const body = document.createElement("div");
+  body.className = "body";
+  card.appendChild(body);
+
+  const brand = document.createElement("div");
+  brand.className = "brand";
+  const brandLogo = document.createElement("span");
+  brandLogo.className = "brand-logo";
+  brandLogo.appendChild(icon("0 0 32 32", [
+    ["circle", { cx: "14", cy: "14", r: "9", "stroke-width": "3.5" }],
+    ["path", { d: "M10 14l3 3 5-6", "stroke-width": "3.2" }],
+    ["path", { d: "M21 21l6 6", "stroke-width": "4.5" }]
+  ]));
+  const brandName = document.createElement("span");
+  brandName.className = "brand-name";
+  brandName.textContent = "FactPilot";
+  brand.appendChild(brandLogo);
+  brand.appendChild(brandName);
+  body.appendChild(brand);
+
   // data.state is "loading", "error" or "result". "loading" shows a spinner and stops here.
   // role="status" with aria-live="polite" makes screen readers announce the text
   // without interrupting what they are reading.
   if (data.state === "loading") {
     card.setAttribute("role", "status");
     card.setAttribute("aria-live", "polite");
-    const row = document.createElement("div");
-    row.className = "loading";
-    const spinner = document.createElement("span");
-    spinner.className = "spinner";
-    const label = document.createElement("span");
-    label.textContent = "Checking\u2026";
-    row.appendChild(spinner);
-    row.appendChild(label);
-    card.appendChild(row);
+    if (sheet) {
+      const spinner = document.createElement("div");
+      spinner.className = "big-spinner";
+      const label = document.createElement("p");
+      label.className = "checking";
+      label.textContent = "Checking claim...";
+      body.appendChild(spinner);
+      body.appendChild(label);
+    } else {
+      const row = document.createElement("div");
+      row.className = "loading";
+      const spinner = document.createElement("span");
+      spinner.className = "spinner";
+      const label = document.createElement("span");
+      label.textContent = "Checking\u2026";
+      row.appendChild(spinner);
+      row.appendChild(label);
+      body.appendChild(row);
+    }
     shadow.appendChild(card);
     return;
   }
@@ -194,18 +360,19 @@ function showPanel(data) {
     badge.style.background = colors[data.verdict] || "#57606a";
     badge.textContent = data.verdict === "NOT_CHECKABLE" ? "CAN'T CHECK" : data.verdict;
   }
-  card.appendChild(badge);
+  body.appendChild(badge);
 
   // Text is always set with textContent / text nodes, never innerHTML: it comes from a model and from web pages.
-  const addLine = (label, value) => {
+  const addLine = (label, value, className) => {
     const p = document.createElement("p");
+    if (className) p.className = className;
     if (label) {
       const strong = document.createElement("strong");
       strong.textContent = label;
       p.appendChild(strong);
     }
     p.appendChild(document.createTextNode(value));
-    card.appendChild(p);
+    body.appendChild(p);
   };
 
   // "error" state: show the message and stop. role="alert" makes screen readers announce
@@ -247,9 +414,9 @@ function showPanel(data) {
         p.appendChild(document.createTextNode(source.title));
       }
     });
-    card.appendChild(p);
+    body.appendChild(p);
   } else if (data.queries.length) {
-    addLine("Searched for: ", data.queries.join("; "));
+    addLine("Searched for: ", data.queries.join("; "), "searched");
   }
 
   // Short tip. The text is made by tipFor() in the service worker; "" means no tip.
@@ -258,8 +425,12 @@ function showPanel(data) {
     const tip = document.createElement("p");
     tip.className = "tip";
     tip.textContent = data.tip;
-    card.appendChild(tip);
+    body.appendChild(tip);
   }
+
+  // Footer: the "Report a problem" link on the left and Share on the right.
+  const footer = document.createElement("div");
+  footer.className = "footer";
 
   // "Report a problem" link. feedbackUrl is built in the service worker (this function runs
   // inside the page and can't call buildFeedbackUrl). Still, only a string that starts with
@@ -273,8 +444,84 @@ function showPanel(data) {
     link.target = "_blank";
     link.rel = "noopener noreferrer";
     p.appendChild(link);
-    card.appendChild(p);
+    footer.appendChild(p);
   }
+
+  // Share. The text says where the claim was seen (the site name only, never the page address
+  // or title), the claim, the verdict, the explanation and the source sites.
+  if (typeof data.shareUrl === "string" && data.shareUrl.startsWith("https://")) {
+    // Runs of spaces become one; longer text is cut at a word and gets "..." (max characters in all).
+    const cut = (value, max) => {
+      const text = String(value ?? "").replace(/\s+/g, " ").trim();
+      if (text.length <= max) return text;
+      const room = text.slice(0, max - 3);
+      const space = room.lastIndexOf(" ");
+      return (space > 0 ? room.slice(0, space) : room).replace(/[\s,;:]+$/, "") + "...";
+    };
+    const site = location.hostname.replace(/^www\./, "") || "a web page";
+    const verdict = String(data.verdict).replace(/_/g, " ");
+    const domains = [];
+    for (const source of data.sources.slice(0, 3)) {
+      try {
+        const parsed = new URL(source.url);
+        const name = parsed.hostname.replace(/^www\./, "");
+        if (parsed.protocol === "https:" && name && !domains.includes(name)) domains.push(name);
+      } catch (e) {
+        // Not a valid URL: left out.
+      }
+    }
+    const shareText = "Check this out:\n"
+      + "Seen on " + site + ": \"" + cut(data.claim, 200) + "\"\n\n"
+      + "FactPilot says this is " + verdict + ". " + cut(data.justification, 280)
+      + (domains.length ? "\nSources: " + domains.join(", ") : "");
+    const payload = { title: verdict + " - FactPilot check", text: shareText, url: data.shareUrl };
+
+    const share = document.createElement("button");
+    share.type = "button";
+    share.className = "share";
+    share.appendChild(icon("0 0 24 24", [
+      ["path", { d: "M12 3v12M7 8l5-5 5 5" }],
+      ["path", { d: "M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7" }]
+    ]));
+    const shareLabel = document.createElement("span");
+    shareLabel.textContent = "Share";
+    share.appendChild(shareLabel);
+
+    let labelTimer = 0;
+    const flash = (label) => {
+      clearTimeout(labelTimer);
+      shareLabel.textContent = label;
+      labelTimer = setTimeout(() => { shareLabel.textContent = "Share"; }, 2000);
+    };
+    // Without a share sheet: copy the text and the link instead.
+    const copy = () => {
+      try {
+        navigator.clipboard.writeText(shareText + "\n\n" + data.shareUrl)
+          .then(() => flash("Copied"), () => flash("Couldn't share"));
+      } catch (e) {
+        flash("Couldn't share");
+      }
+    };
+    // navigator.share() is called right away, before any await: Safari only opens the share
+    // sheet during the tap itself. Closing the sheet (AbortError) is not an error.
+    share.addEventListener("click", (event) => {
+      if (!event.isTrusted) return;
+      try {
+        if (typeof navigator.share !== "function") {
+          copy();
+          return;
+        }
+        Promise.resolve(navigator.share(payload)).catch((error) => {
+          if (!error || error.name !== "AbortError") copy();
+        });
+      } catch (e) {
+        copy();
+      }
+    });
+    footer.appendChild(share);
+  }
+
+  if (footer.children.length) body.appendChild(footer);
 
   shadow.appendChild(card);
 }
@@ -306,6 +553,10 @@ function stripUrl(value) {
 }
 
 // The "Report a problem" Google Form. The entry.NNN numbers are the form's question ids.
+// The link added to shared results. This page must exist (with a title, description and image)
+// before release.
+const SHARE_URL = "https://factpilot.com";
+
 const FEEDBACK_FORM_URL = "https://docs.google.com/forms/d/e/1FAIpQLSdj9YW37vM3BfB5JyCwbuULlXIajAkcMN7ZSAbRzBUvQx5VJA/viewform";
 
 // Build the link that opens the feedback form with the claim, verdict, explanation and
@@ -567,7 +818,9 @@ const onMenuClicked = async (info, tab) => {
         state: "result",
         ...reply,
         feedbackUrl: buildFeedbackUrl(info.selectionText, reply, page && page.url),
-        tip: tipFor(info.selectionText, reply.verdict)
+        tip: tipFor(info.selectionText, reply.verdict),
+        claim: info.selectionText, // for the Share text
+        shareUrl: SHARE_URL
       }]
     });
 
@@ -662,7 +915,7 @@ async function checkSelectedText(text, tab) {
     const answer = await checkPastedText(text);
     if (latestRequest.get(tab.id) !== id) return;
     await draw(answer.ok
-      ? { state: "result", ...answer.reply, tip: answer.tip, feedbackUrl: answer.feedbackUrl }
+      ? { state: "result", ...answer.reply, tip: answer.tip, feedbackUrl: answer.feedbackUrl, claim: text, shareUrl: SHARE_URL }
       : { state: "error", message: answer.message });
   } catch (error) {
     // Only the error is logged, never the selected text.
