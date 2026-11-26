@@ -23,6 +23,8 @@
   // Paragraph mode.
   const PARAGRAPH_TAGS = "p, li, blockquote, h1, h2, h3, h4, h5, h6, figcaption, dd, dt, td, th";
   const MIN_TEXT = 20; // characters a block needs to count as a paragraph
+  const MAX_PARAGRAPH_CHARS = 6000; // a block with more is a page section (a layout table, say), not a paragraph
+  const NESTED_BLOCKS = PARAGRAPH_TAGS + ", table"; // blocks a layout wrapper is made of (see isLayoutWrapper)
   const WALK_UP = 6; // levels to walk up when no paragraph tag is found
   const TAP_SLOP = 10; // px a finger may move during a tap on a paragraph
   const MAX_OVERLAYS = 40;
@@ -663,12 +665,13 @@
     return length;
   }
 
-  // The paragraph an element belongs to: the nearest paragraph tag, or else the first of the
+  // The block an element belongs to: the nearest paragraph tag, or else the first of the
   // element and up to WALK_UP parents with at least MIN_TEXT characters of its own text.
+  // It only counts as a paragraph if isParagraph() agrees too.
   function paragraphFor(start) {
     if (!start || start.nodeType !== Node.ELEMENT_NODE || isBlocked(start)) return null;
     const tagged = start.closest(PARAGRAPH_TAGS);
-    if (tagged) return /\S/.test(tagged.textContent) ? tagged : null;
+    if (tagged) return tagged;
     let element = start;
     for (let level = 0; level <= WALK_UP && element; level++) {
       if (element === document.body || element === document.documentElement) return null;
@@ -680,6 +683,52 @@
 
   function paragraphAt(x, y) {
     return paragraphFor(document.elementFromPoint(x, y));
+  }
+
+  // The one length rule for tints and taps: at least MIN_TEXT and at most MAX_PARAGRAPH_CHARS
+  // characters, runs of spaces counted once. It reads textContent (only its length is used),
+  // never innerText, so it is safe before a tap.
+  function textLength(element) {
+    return element.textContent.replace(/\s+/g, " ").trim().length;
+  }
+
+  function hasParagraphLength(length) {
+    return length >= MIN_TEXT && length <= MAX_PARAGRAPH_CHARS;
+  }
+
+  // Characters of a block's text that are not inside a nested block, counted only up to
+  // MIN_TEXT: enough to know whether the block has text of its own. Nested blocks are
+  // skipped whole, so a wrapper around a big table costs a few steps, not a full read.
+  function looseTextLength(block) {
+    const walker = document.createTreeWalker(block, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT, (node) =>
+      node.nodeType === Node.TEXT_NODE ? NodeFilter.FILTER_ACCEPT
+        : node.matches(NESTED_BLOCKS) ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_SKIP);
+    let length = 0;
+    while (length < MIN_TEXT && walker.nextNode()) {
+      length += walker.currentNode.data.replace(/\s+/g, " ").trim().length;
+    }
+    return length;
+  }
+
+  // A layout wrapper holds other blocks but has almost no text of its own, like the table
+  // cell around a list of stories. It is not a paragraph; the blocks inside it are.
+  function isLayoutWrapper(block) {
+    return Boolean(block.querySelector(NESTED_BLOCKS)) && looseTextLength(block) < MIN_TEXT;
+  }
+
+  // The one rule for tints, presses, taps and clicks.
+  function isParagraph(block) {
+    return hasParagraphLength(textLength(block)) && !isLayoutWrapper(block);
+  }
+
+  // The paragraph an element belongs to, or null when there is none or isParagraph() says no.
+  function checkedParagraphFor(start) {
+    const block = paragraphFor(start);
+    return block && isParagraph(block) ? block : null;
+  }
+
+  function checkedParagraphAt(x, y) {
+    return checkedParagraphFor(document.elementFromPoint(x, y));
   }
 
   // The visible area in the coordinates of getBoundingClientRect() and elementFromPoint(),
@@ -700,21 +749,26 @@
 
   // The paragraphs to tint: found by sampling points over the visible area with the same rule
   // a tap uses, so the work depends on the screen size, not on the length of the page. The
-  // MIN_TEXT check reads only the length of the text, never sends it.
+  // check reads only the length of the text, never sends it. checked keeps each block's
+  // answer for this pass only (the page may change before the next one), so a big block
+  // that covers many sample points is checked once, whether it is a paragraph or not.
   function visibleParagraphs() {
     const area = clientArea();
-    const found = new Set();
+    const checked = new Map(); // block -> isParagraph(block)
+    const found = [];
     for (let y = area.top + GRID_STEP / 2; y < area.top + area.height; y += GRID_STEP) {
       for (let column = 0; column < GRID_X; column++) {
-        const paragraph = paragraphAt(area.left + area.width * (column + 0.5) / GRID_X, y);
-        if (paragraph && !found.has(paragraph)
-          && paragraph.textContent.replace(/\s+/g, " ").trim().length >= MIN_TEXT) {
-          found.add(paragraph);
-          if (found.size >= MAX_OVERLAYS) return Array.from(found);
+        const block = paragraphAt(area.left + area.width * (column + 0.5) / GRID_X, y);
+        if (!block || checked.has(block)) continue;
+        const ok = isParagraph(block);
+        checked.set(block, ok);
+        if (ok) {
+          found.push(block);
+          if (found.length >= MAX_OVERLAYS) return found;
         }
       }
     }
-    return Array.from(found);
+    return found;
   }
 
   let candidates = [];
@@ -814,7 +868,7 @@
     if (!event.isTrusted || !event.isPrimary || isOurs(event.target)
       || (event.pointerType === "mouse" && event.button !== 0)) return;
     press = { id: event.pointerId, x: event.clientX, y: event.clientY, moved: false, fired: false, at: 0 };
-    pressedParagraph = paragraphAt(press.x, press.y);
+    pressedParagraph = checkedParagraphAt(press.x, press.y);
     scheduleTints();
   }
 
@@ -838,7 +892,7 @@
   // them are kept from the page. The paragraph is the one where the press started.
   function onPageRelease(event) {
     if (!event.isTrusted || !press || press.moved || isOurs(event.target)) return;
-    const paragraph = paragraphAt(press.x, press.y);
+    const paragraph = checkedParagraphAt(press.x, press.y);
     pressedParagraph = null;
     if (!paragraph) {
       scheduleTints();
@@ -861,7 +915,7 @@
   function onPageClick(event) {
     if (!event.isTrusted || isOurs(event.target)) return;
     const justTapped = press && press.fired && performance.now() - press.at < 1000;
-    if (justTapped || paragraphFor(event.target)) swallow(event);
+    if (justTapped || checkedParagraphFor(event.target)) swallow(event);
   }
 
   function onPageKey(event) {
