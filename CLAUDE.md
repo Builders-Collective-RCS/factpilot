@@ -61,8 +61,7 @@ The Safari version (macOS and iOS) lives in `safari/`; see `safari/README.md` fo
 - All text files in `safari/extension/` must stay ASCII-only (use `\u` escapes in JavaScript or HTML entities in HTML); Safari garbles non-ASCII characters.
 - iOS is detected by `chrome.contextMenus` being undefined (`isIOS` in `popup.js`, with the user agent as a fallback). `popup.js` gives `body` the class `ios` or `safari`, and the `ios-only` / `desktop-only` classes switch the text.
 - The Xcode project lists each extension file by name, so a new file needs an Xcode project change. That is why `welcome.html` loads `popup.js` instead of its own script.
-- `safari/extension/config.js` is gitignored, and it ships inside every Safari build, so it must hold the real `FACTPILOT_URL` and `FACTPILOT_SECRET` before a release build. The Xcode project uses the Builders Collective team (`ZL88YNBZC6`) and the release bundle identifiers `com.builderscollective.factpilot` and `com.builderscollective.factpilot.extension` (lowercase; Apple treats bundle identifiers as case-insensitive). Don't change them. Release steps are in `safari/README.md`. Keep `ENABLE_OUTGOING_NETWORK_CONNECTIONS = YES` on the macOS extension target, because the extension needs it to reach the server.
-- The Safari manifest `description` must be 112 characters or fewer, or App Store Connect rejects the upload.
+- `safari/extension/config.js` is gitignored. Don't change the development team or bundle identifiers in the Xcode project. Keep `ENABLE_OUTGOING_NETWORK_CONNECTIONS = YES` on the macOS extension target, because the extension needs it to reach the server.
 
 ## Releasing
 

@@ -120,29 +120,6 @@ To use it: select text on a page, tap the menu button next to the address bar, c
 select text and tap the round floating button, or tap the button and then tap a paragraph (see "The floating
 button" above): both start the check right away.
 
-## 6. Release builds (TestFlight and App Store)
-
-The app record in App Store Connect is `com.builderscollective.factpilot`, for iOS and macOS. Every upload needs
-a higher build number than the last one, for that version. Raise `CURRENT_PROJECT_VERSION` in the project (or
-pass it on the command line as below); raise `MARKETING_VERSION` for a new version.
-
-Check first that `safari/extension/config.js` has the real `FACTPILOT_URL` and `FACTPILOT_SECRET` (see step 1),
-because it ships inside the build. Then, from `safari/FactPilot` (replace `N` with the new build number, and run
-it again with `macOS` in place of `iOS`):
-
-```sh
-xcodebuild archive -project FactPilot.xcodeproj -scheme "FactPilot (iOS)" \
-  -destination 'generic/platform=iOS' -archivePath build/FactPilot-iOS.xcarchive \
-  CURRENT_PROJECT_VERSION=N -allowProvisioningUpdates
-xcodebuild -exportArchive -archivePath build/FactPilot-iOS.xcarchive \
-  -exportPath build/upload-iOS -exportOptionsPlist ExportOptions.plist -allowProvisioningUpdates
-```
-
-`ExportOptions.plist` (in `safari/FactPilot`) uploads straight to App Store Connect. You can also archive and
-upload from Xcode: Product > Archive, then Distribute App. After Apple processes the build (usually 5 to 30
-minutes), the internal TestFlight group gets it automatically. Releasing to the App Store is done in App Store
-Connect.
-
 ## Known limitations
 
 - iOS Safari has no right-click menu, so on the iPhone checks go through the floating button or the popup.
@@ -150,7 +127,7 @@ Connect.
   or editable areas. Like the popup, it sends only the selected text or the tapped paragraph, with no page
   context.
 - Sources are often missing. The result may show only what was searched for.
-- Not on the App Store yet. Internal testers get it through TestFlight.
+- Not published yet. You have to build it yourself in Xcode.
 
 ## Troubleshooting
 
@@ -172,9 +149,3 @@ xcrun safari-web-extension-converter extension --project-location . --app-name F
 ```
 
 Don't pass `--copy-resources`, so the project keeps pointing to `extension/`.
-
-Regenerating loses the release settings, so put them back afterwards: the team `ZL88YNBZC6`, the extension
-bundle identifier `com.builderscollective.factpilot.extension` (the converter makes it `.Extension`; also check
-`extensionBundleIdentifier` in `ViewController.swift`), `ITSAppUsesNonExemptEncryption = NO` on both app targets,
-the macOS app category, `ENABLE_OUTGOING_NETWORK_CONNECTIONS = YES` on the macOS extension, and an app icon
-without an alpha channel.

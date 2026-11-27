@@ -69,7 +69,7 @@ The extension talks to a deployed FactPilot Worker, not to Gemini directly. If s
 
 ## Safari (macOS and iPhone)
 
-The Safari version of FactPilot lives in `safari/`. It works on Safari on a Mac and on an iPhone. It is not on the App Store yet; internal testers get it through TestFlight. See `safari/README.md` for the build and release steps.
+The Safari version of FactPilot lives in `safari/`. It works on Safari on a Mac and on an iPhone, and is not published yet. See `safari/README.md` for the build steps.
 
 ## Worker local testing (optional)
 
