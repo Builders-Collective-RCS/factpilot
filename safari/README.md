@@ -3,7 +3,8 @@
 This folder holds the Safari port of FactPilot (macOS and iOS):
 
 - `extension/`: the Safari copy of the web extension (manifest, `background.js`, popup, welcome page, icons).
-- `FactPilot/`: the Xcode project (app name `FactPilot`, bundle identifier `com.example.factpilot`), made with `xcrun safari-web-extension-converter`. It does not copy the extension files: it points to `../extension` by relative path, so edits in `extension/` show up in the next build.
+- `FactPilot/`: the Xcode project (app name `FactPilot`, bundle identifiers `com.builderscollective.factpilot` for the app and
+  `com.builderscollective.factpilot.extension` for the extension, the same on iOS and macOS), made with `xcrun safari-web-extension-converter`. It does not copy the extension files: it points to `../extension` by relative path, so edits in `extension/` show up in the next build.
 
 ## Safari-only manifest: do not swap it into Chrome
 
@@ -49,11 +50,11 @@ The Xcode project already lists `config.js` as a resource. Without the file the 
 3. Pick the `FactPilot (macOS)` scheme and "My Mac" (or `FactPilot (iOS)` and a simulator or device),
    then press Run (⌘R). The FactPilot app opens. Its job is to install the extension.
 
-`com.example.factpilot` may already be taken by another team. For local testing, change the bundle identifier
-(app and extension) to something unique, for example `com.yourname.factpilot` and
-`com.yourname.factpilot.Extension`. Also update `extensionBundleIdentifier` in
-`FactPilot/Shared (App)/ViewController.swift` to match the extension, or the macOS app looks for the wrong
-extension.
+The committed bundle identifiers belong to the publisher's Apple team and are the ones used for release
+builds. To test with your own team, change them locally: the app's (for example `com.yourname.factpilot`) and
+the extension's, which must stay prefixed by the app's (for example `com.yourname.factpilot.Extension`). Also
+change `extensionBundleIdentifier` in `FactPilot/Shared (App)/ViewController.swift` to match the extension's,
+or the macOS app looks for the wrong extension. Don't commit these changes or your DEVELOPMENT_TEAM.
 
 Don't commit team or bundle identifier changes. Before committing, look at `git diff safari/FactPilot` and
 undo only those lines. Keep ENABLE_OUTGOING_NETWORK_CONNECTIONS = YES on the macOS extension target, because
@@ -150,7 +151,7 @@ Only do this if you need to. It overwrites `FactPilot/`:
 ```sh
 cd safari
 xcrun safari-web-extension-converter extension --project-location . --app-name FactPilot \
-  --bundle-identifier com.example.factpilot --swift --no-open --no-prompt --force
+  --bundle-identifier com.builderscollective.factpilot --swift --no-open --no-prompt --force
 ```
 
 Don't pass `--copy-resources`, so the project keeps pointing to `extension/`.
