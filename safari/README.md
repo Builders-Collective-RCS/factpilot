@@ -43,10 +43,9 @@ The Xcode project already lists `config.js` as a resource. Without the file the 
 ## 2. Build in Xcode
 
 1. Open `safari/FactPilot/FactPilot.xcodeproj`.
-2. For each target (`FactPilot (macOS)`, `FactPilot Extension (macOS)`, and the iOS ones), open
-   Signing & Capabilities and pick your Team. On each platform, the app target and the extension target must
-   use the same Team. A different Team gives the error "Embedded binary is not signed with the same
-   certificate as the parent app".
+2. The project is set up for the Builders Collective team (`ZL88YNBZC6`) with the bundle identifiers
+   `com.builderscollective.factpilot` (app) and `com.builderscollective.factpilot.extension` (extension). Your
+   Apple ID must be a member of that team: add it in Xcode > Settings > Accounts.
 3. Pick the `FactPilot (macOS)` scheme and "My Mac" (or `FactPilot (iOS)` and a simulator or device),
    then press Run (⌘R). The FactPilot app opens. Its job is to install the extension.
 
@@ -113,8 +112,8 @@ To run FactPilot on a real iPhone:
 1. Connect the phone to the Mac once with a data cable (not a charge-only one), and tap **Trust** when the
    phone asks whether to trust this Mac.
 2. On the phone: Settings → Privacy & Security → **Developer Mode**: turn it on. The phone restarts.
-3. In Xcode, open `safari/FactPilot/FactPilot.xcodeproj`. For `FactPilot (iOS)` and
-   `FactPilot Extension (iOS)`, open Signing & Capabilities and choose your own Personal Team.
+3. In Xcode, open `safari/FactPilot/FactPilot.xcodeproj` (it already uses the Builders Collective team, see
+   step 2 of "Build in Xcode").
 4. Pick the `FactPilot (iOS)` scheme, choose your phone as the destination and press Run (⌘R).
 5. If the phone won't open the app: Settings → General → VPN & Device Management, choose your developer
    account and trust it. Then press Run again.
@@ -132,7 +131,6 @@ button" above): both start the check right away.
   or editable areas. Like the popup, it sends only the selected text or the tapped paragraph, with no page
   context.
 - Sources are often missing. The result may show only what was searched for.
-- The manifest description still mentions right-click, also on iOS.
 - Not published yet. You have to build it yourself in Xcode.
 
 ## Troubleshooting
