@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "FactPilot",
   "version": "0.1.4",
-  "description": "Right-click selected text or paste it into the popup for an AI fact-check with a verdict, explanation and sources when available.",
+  "description": "Select or paste text for an AI fact-check with a verdict, explanation and sources when available.",
   "icons": {
     "16": "icons/icon16.png",
     "32": "icons/icon32.png",
