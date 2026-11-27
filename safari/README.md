@@ -172,3 +172,9 @@ xcrun safari-web-extension-converter extension --project-location . --app-name F
 ```
 
 Don't pass `--copy-resources`, so the project keeps pointing to `extension/`.
+
+Regenerating loses the release settings, so put them back afterwards: the team `ZL88YNBZC6`, the extension
+bundle identifier `com.builderscollective.factpilot.extension` (the converter makes it `.Extension`; also check
+`extensionBundleIdentifier` in `ViewController.swift`), `ITSAppUsesNonExemptEncryption = NO` on both app targets,
+the macOS app category, `ENABLE_OUTGOING_NETWORK_CONNECTIONS = YES` on the macOS extension, and an app icon
+without an alpha channel.
