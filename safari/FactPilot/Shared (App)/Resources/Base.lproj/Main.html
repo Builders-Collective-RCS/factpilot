@@ -1,20 +1,49 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
     <meta http-equiv="Content-Type" content="text/html; charset=utf-8">
     <meta http-equiv="Content-Security-Policy" content="default-src 'self'">
 
     <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
 
+    <title>Set up FactPilot</title>
     <link rel="stylesheet" href="../Style.css">
     <script src="../Script.js" defer></script>
 </head>
 <body>
-    <img src="../Icon.png" width="128" height="128" alt="FactPilot Icon">
-    <p class="platform-ios">You can turn on FactPilot’s Safari extension in Settings.</p>
-    <p class="platform-mac state-unknown">You can turn on FactPilot’s extension in Safari Extensions preferences.</p>
-    <p class="platform-mac state-on">FactPilot’s extension is currently on. You can turn it off in Safari Extensions preferences.</p>
-    <p class="platform-mac state-off">FactPilot’s extension is currently off. You can turn it on in Safari Extensions preferences.</p>
-    <button class="platform-mac open-preferences">Quit and Open Safari Extensions Preferences…</button>
+    <main>
+        <header>
+            <img src="../Icon.png" width="128" height="128" alt="">
+            <h1>Set up FactPilot</h1>
+            <p class="intro">FactPilot checks claims on web pages in Safari. Turn it on once, then you can check any sentence or paragraph.</p>
+        </header>
+
+        <div class="platform-mac status-area" role="status" aria-live="polite">
+            <p class="status state-unknown" id="mac-state-unknown">You can turn on FactPilot&rsquo;s extension in Safari Extensions preferences.</p>
+            <p class="status state-on"><span class="status-mark" aria-hidden="true">&#10003;</span> FactPilot is on</p>
+            <p class="status state-off"><span class="status-mark" aria-hidden="true">!</span> FactPilot is off</p>
+            <p class="all-set state-on">You&rsquo;re all set. The steps are here if you need them again.</p>
+        </div>
+
+        <ol class="steps platform-ios" role="list">
+            <li class="setup-step">Open <strong>Settings</strong>, then tap <strong>Apps</strong>, then <strong>Safari</strong>, then <strong>Extensions</strong>.</li>
+            <li class="setup-step">Tap <strong>FactPilot</strong> and turn on <strong>Allow Extension</strong>.</li>
+            <li class="setup-step">Open any web page in Safari. Tap the menu button next to the address bar, then tap <strong>FactPilot</strong>. When Safari asks, choose <strong>Always Allow</strong>, then <strong>Always Allow on Every Website</strong>. Do not choose <strong>Allow for One Day</strong>, or the button disappears tomorrow.</li>
+            <li>Select a sentence and tap the round FactPilot button at the bottom right. Or tap the button first, then tap any paragraph.</li>
+        </ol>
+        <p class="note platform-ios">Don&rsquo;t see the round button on a page? Do step 3 again. Or open <strong>FactPilot</strong> in <strong>Settings</strong>, <strong>Apps</strong>, <strong>Safari</strong>, <strong>Extensions</strong>, and set <strong>Other Websites</strong> and <strong>factpilot-proxy.<wbr>factpilot.<wbr>workers.<wbr>dev</strong> to <strong>Allow</strong>.</p>
+        <p class="note platform-ios">On iOS 17 or earlier: <strong>Settings</strong>, then <strong>Safari</strong>, then <strong>Extensions</strong>.</p>
+
+        <ol class="steps platform-mac" role="list">
+            <li class="setup-step" id="mac-step-open">Click the button below to open <strong>Safari Preferences</strong>, <strong>Extensions</strong>.</li>
+            <li class="setup-step">Tick <strong>FactPilot</strong>.</li>
+            <li class="setup-step">If Safari asks, choose <strong>Always Allow on Every Website</strong>.</li>
+            <li>Select a sentence on any page and click the round FactPilot button at the bottom right. Or click the button first, then click any paragraph.</li>
+        </ol>
+
+        <button class="platform-mac open-preferences">Quit and Open Safari Extensions Preferences&hellip;</button>
+
+        <p class="privacy">Text you check is sent to FactPilot&rsquo;s server to do the check.</p>
+    </main>
 </body>
 </html>
