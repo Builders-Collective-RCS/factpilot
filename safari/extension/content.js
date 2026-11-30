@@ -1056,10 +1056,31 @@
     host.remove();
   }
 
+  // Site names are kept lowercased, without a leading "www." (or a trailing dot). Keep in step
+  // with normalizeSite in popup.js.
+  function normalizeSite(name) {
+    return String(name).trim().toLowerCase().replace(/\.$/, "").replace(/^www\./, "");
+  }
+
+  // A page matches a saved site when its name is the same, or ends with "." plus the saved
+  // name (so "example.com" also covers "news.example.com"). No public-suffix list.
+  function onMySites(sites) {
+    if (!Array.isArray(sites)) return false;
+    const here = normalizeSite(location.hostname);
+    return sites.some(site => {
+      if (typeof site !== "string") return false;
+      const saved = normalizeSite(site);
+      return Boolean(saved) && (here === saved || here.endsWith("." + saved));
+    });
+  }
+
   // Anything missing or unexpected counts as the default ("On every site"), so the button
-  // stays visible. Only "never" hides it.
+  // stays visible. "never" hides it; "sites" shows it only on the saved sites.
   function wantsButton(settings) {
-    return !(settings && settings.buttonMode === "never");
+    if (!settings || typeof settings !== "object") return true;
+    if (settings.buttonMode === "never") return false;
+    if (settings.buttonMode === "sites") return onMySites(settings.sites);
+    return true;
   }
 
   function applySettings(settings) {
@@ -1091,4 +1112,16 @@
     }
     if (!changedEarly) applySettings(settings);
   })();
+
+  // The popup asks for this page's name to offer "Add this site". Only the hostname is
+  // answered (no path or query), and only to this extension. This runs even while the button
+  // is off, so a site can be added from a page where the button isn't shown yet.
+  try {
+    chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
+      if (!message || message.type !== "get-hostname" || sender.id !== chrome.runtime.id) return;
+      sendResponse({ hostname: location.hostname });
+    });
+  } catch (e) {
+    // No messaging: the popup then treats this page as one where the button can't run.
+  }
 })();

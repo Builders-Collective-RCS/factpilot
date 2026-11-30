@@ -219,13 +219,31 @@ input.addEventListener("input", () => { selectionNote.hidden = true; });
 useSelection();
 
 // ---- Safari only: button setting ----------------------------------------------------
-// Where the round button appears on pages: "always" (the default), "sites" or "never".
-// Saved on this device only, with chrome.storage.local; content.js reads it and listens
-// for changes, so open pages update right away. Nothing here is ever sent anywhere.
+// Where the round button appears on pages: "always" (the default), "sites" or "never",
+// plus the list of sites for "sites". Saved on this device only, with chrome.storage.local;
+// content.js reads it and listens for changes, so open pages update right away. Site names
+// are never sent anywhere or logged, and only hostnames are kept (no path or query).
 const SETTINGS_KEY = "buttonSettings"; // keep in step with content.js
 const BUTTON_MODES = ["always", "sites", "never"];
+const SITE_PATTERN = /^[a-z0-9-]+(\.[a-z0-9-]+)*$/; // what a saved hostname may look like
 const modeInputs = document.querySelectorAll('input[name="button-mode"]');
 const modeError = document.getElementById("button-mode-error");
+const mySites = document.getElementById("my-sites");
+const currentSite = document.getElementById("current-site");
+const toggleSite = document.getElementById("toggle-site");
+const siteUnavailable = document.getElementById("site-unavailable");
+const siteList = document.getElementById("site-list");
+const sitesEmpty = document.getElementById("sites-empty");
+
+// Lowercased, without a leading "www." (or a trailing dot). Keep in step with content.js.
+function normalizeSite(name) {
+  return String(name).trim().toLowerCase().replace(/\.$/, "").replace(/^www\./, "");
+}
+
+// The same rule content.js uses: the same name, or a subdomain of a saved name.
+function covers(saved, here) {
+  return here === saved || here.endsWith("." + saved);
+}
 
 // The saved object, with anything missing or invalid replaced by the default.
 async function readSettings() {
@@ -236,37 +254,121 @@ async function readSettings() {
     saved = undefined;
   }
   saved = saved && typeof saved === "object" ? saved : {};
+  const sites = Array.isArray(saved.sites) ? saved.sites : [];
   return {
     buttonMode: BUTTON_MODES.includes(saved.buttonMode) ? saved.buttonMode : "always",
-    sites: Array.isArray(saved.sites) ? saved.sites.filter(site => typeof site === "string") : []
+    sites: [...new Set(sites.filter(site => typeof site === "string").map(normalizeSite)
+      .filter(site => SITE_PATTERN.test(site)))]
   };
 }
 
-async function saveButtonMode(buttonMode) {
+// Read, change and save in one go, so a change never loses another part of the setting.
+// Returns the saved settings, or null when saving failed.
+async function saveSettings(change) {
   modeError.hidden = true;
   try {
-    const settings = await readSettings(); // keeps the saved sites as they are
-    settings.buttonMode = buttonMode;
+    const settings = await readSettings();
+    change(settings);
     await chrome.storage.local.set({ [SETTINGS_KEY]: settings });
+    return settings;
   } catch (e) {
     modeError.textContent = "Couldn\u2019t save the setting. Try again.";
     modeError.hidden = false;
+    return null;
   }
 }
+
+// This tab's hostname, asked from content.js (no extra permission needed), or null where
+// content.js doesn't run (not https, a blank tab, a Safari page).
+let currentHost = null;
+async function findCurrentHost() {
+  try {
+    const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+    const answer = await chrome.tabs.sendMessage(tab.id, { type: "get-hostname" });
+    const host = normalizeSite((answer && answer.hostname) || "");
+    return SITE_PATTERN.test(host) ? host : null;
+  } catch (e) {
+    return null;
+  }
+}
+
+function checkedMode() {
+  const checked = document.querySelector('input[name="button-mode"]:checked');
+  return checked ? checked.value : "always";
+}
+
+// Draw the "Only on my sites" part. Text is set with textContent only.
+function renderSites(settings) {
+  mySites.hidden = checkedMode() !== "sites";
+
+  const matching = currentHost ? settings.sites.filter(site => covers(site, currentHost)) : [];
+  if (currentHost) {
+    let line = "This site: " + currentHost;
+    if (matching.length && !matching.includes(currentHost)) line += " (saved as " + matching.join(", ") + ")";
+    currentSite.textContent = line;
+    currentSite.hidden = false;
+    toggleSite.textContent = matching.length ? "Remove this site" : "Add this site";
+    toggleSite.disabled = false;
+    siteUnavailable.hidden = true;
+  } else {
+    currentSite.hidden = true;
+    toggleSite.textContent = "Add this site";
+    toggleSite.disabled = true;
+    siteUnavailable.hidden = false;
+  }
+
+  siteList.replaceChildren();
+  [...settings.sites].sort().forEach(site => {
+    const item = document.createElement("li");
+    const name = document.createElement("span");
+    name.textContent = site;
+    const remove = document.createElement("button");
+    remove.type = "button";
+    remove.textContent = "Remove";
+    remove.setAttribute("aria-label", "Remove " + site);
+    remove.addEventListener("click", () => removeSites([site]));
+    item.append(name, remove);
+    siteList.appendChild(item);
+  });
+  sitesEmpty.hidden = settings.sites.length > 0;
+}
+
+async function removeSites(names) {
+  const settings = await saveSettings(s => { s.sites = s.sites.filter(site => !names.includes(site)); });
+  renderSites(settings || await readSettings());
+  // The pressed Remove button is gone; keep the keyboard and VoiceOver focus in the section.
+  const next = siteList.querySelector("button");
+  (next || (toggleSite.disabled ? null : toggleSite) || mySites).focus();
+}
+
+// "Add this site" adds the hostname; "Remove this site" removes every saved name that covers
+// this page (for news.example.com, that may be example.com), so the button goes away here.
+toggleSite.addEventListener("click", async () => {
+  if (!currentHost) return;
+  const settings = await saveSettings(s => {
+    const matching = s.sites.filter(site => covers(site, currentHost));
+    s.sites = matching.length ? s.sites.filter(site => !matching.includes(site)) : s.sites.concat(currentHost);
+  });
+  renderSites(settings || await readSettings());
+});
 
 let modeTouched = false; // the user chose before the saved value was read: keep their choice
 
 modeInputs.forEach(radio => {
-  radio.addEventListener("change", () => {
+  radio.addEventListener("change", async () => {
     if (!radio.checked) return;
     modeTouched = true;
-    saveButtonMode(radio.value);
+    const settings = await saveSettings(s => { s.buttonMode = radio.value; });
+    renderSites(settings || await readSettings());
   });
 });
 
-readSettings().then(settings => {
-  if (modeTouched) return;
-  modeInputs.forEach(radio => { radio.checked = radio.value === settings.buttonMode; });
+Promise.all([readSettings(), findCurrentHost()]).then(([settings, host]) => {
+  currentHost = host;
+  if (!modeTouched) {
+    modeInputs.forEach(radio => { radio.checked = radio.value === settings.buttonMode; });
+  }
+  renderSites(settings);
 });
 // ---- end Safari only ------------------------------------------------------------------
 

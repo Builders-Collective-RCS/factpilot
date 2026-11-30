@@ -141,6 +141,33 @@ a:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; border-r
 .settings input[type="radio"]:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 .settings .note { margin: 6px 0 0; }
 .settings .error { color: var(--error); }
+
+/* "Only on my sites": this site, Add/Remove, and the saved list. Long names wrap. */
+.my-sites { margin-top: 8px; }
+.my-sites:focus { outline: none; }
+.my-sites .note { margin: 0 0 8px; }
+.current-site { margin: 0 0 8px; overflow-wrap: anywhere; }
+.sites-heading { margin: 16px 0 4px; font-size: 14px; }
+.site-list { margin: 0 0 8px; padding: 0; list-style: none; }
+.site-list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 32px;
+  border-bottom: 1px solid var(--border);
+}
+.site-list span { min-width: 0; overflow-wrap: anywhere; }
+/* A quiet button, so a row of them doesn't look like a row of main actions. */
+.site-list button {
+  flex: none;
+  width: auto;
+  padding: 2px 10px;
+  border: 1px solid var(--border);
+  background: transparent;
+  color: var(--link);
+  font-weight: normal;
+}
 @media (prefers-reduced-motion: reduce) {
   .settings summary::before { transition: none; }
 }
@@ -159,6 +186,9 @@ body.ios .settings summary,
 body.ios .settings label.choice { min-height: 44px; }
 body.ios .settings input[type="radio"] { width: 20px; height: 20px; }
 body.ios .settings legend { font-size: 14px; }
+body.ios .site-list li { min-height: 52px; }
+body.ios .site-list button { min-width: 44px; padding: 2px 14px; }
+body.ios .sites-heading { font-size: 17px; }
 body.ios .note,
 body.ios .counter,
 body.ios .tip,

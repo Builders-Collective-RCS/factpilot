@@ -34,6 +34,16 @@
       <label class="choice"><input type="radio" name="button-mode" value="sites"> Only on my sites</label>
       <label class="choice"><input type="radio" name="button-mode" value="never"> Never (use the menu instead)</label>
     </fieldset>
+    <!-- Shown only for "Only on my sites". The list is built by popup.js. -->
+    <div class="my-sites" id="my-sites" tabindex="-1" hidden>
+      <p class="note">The button appears only on the sites you add. You can still check text from the menu on any site.</p>
+      <p class="current-site" id="current-site" aria-live="polite"></p>
+      <button type="button" id="toggle-site" disabled>Add this site</button>
+      <p class="note" id="site-unavailable" hidden>FactPilot's button only runs on https pages.</p>
+      <h2 class="sites-heading">My sites</h2>
+      <ul class="site-list" id="site-list"></ul>
+      <p class="note" id="sites-empty" hidden>No sites yet. Open a page you want to check, open FactPilot, and tap Add this site.</p>
+    </div>
     <p class="note error" id="button-mode-error" role="alert" hidden></p>
   </details>
 
