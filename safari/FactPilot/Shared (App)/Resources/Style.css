@@ -209,7 +209,7 @@ body.state-off :is(.state-on, .state-unknown) {
     display: none;
 }
 
-/* The Mac window is small (425 x 325): keep the header compact there. */
+/* The Mac window is small (425 x 560): keep the header compact there. */
 body.platform-mac header img {
     width: 3.5rem;
     height: 3.5rem;
