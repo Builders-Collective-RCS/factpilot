@@ -218,4 +218,56 @@ input.addEventListener("input", () => { selectionNote.hidden = true; });
 
 useSelection();
 
+// ---- Safari only: button setting ----------------------------------------------------
+// Where the round button appears on pages: "always" (the default), "sites" or "never".
+// Saved on this device only, with chrome.storage.local; content.js reads it and listens
+// for changes, so open pages update right away. Nothing here is ever sent anywhere.
+const SETTINGS_KEY = "buttonSettings"; // keep in step with content.js
+const BUTTON_MODES = ["always", "sites", "never"];
+const modeInputs = document.querySelectorAll('input[name="button-mode"]');
+const modeError = document.getElementById("button-mode-error");
+
+// The saved object, with anything missing or invalid replaced by the default.
+async function readSettings() {
+  let saved;
+  try {
+    saved = (await chrome.storage.local.get(SETTINGS_KEY))[SETTINGS_KEY];
+  } catch (e) {
+    saved = undefined;
+  }
+  saved = saved && typeof saved === "object" ? saved : {};
+  return {
+    buttonMode: BUTTON_MODES.includes(saved.buttonMode) ? saved.buttonMode : "always",
+    sites: Array.isArray(saved.sites) ? saved.sites.filter(site => typeof site === "string") : []
+  };
+}
+
+async function saveButtonMode(buttonMode) {
+  modeError.hidden = true;
+  try {
+    const settings = await readSettings(); // keeps the saved sites as they are
+    settings.buttonMode = buttonMode;
+    await chrome.storage.local.set({ [SETTINGS_KEY]: settings });
+  } catch (e) {
+    modeError.textContent = "Couldn\u2019t save the setting. Try again.";
+    modeError.hidden = false;
+  }
+}
+
+let modeTouched = false; // the user chose before the saved value was read: keep their choice
+
+modeInputs.forEach(radio => {
+  radio.addEventListener("change", () => {
+    if (!radio.checked) return;
+    modeTouched = true;
+    saveButtonMode(radio.value);
+  });
+});
+
+readSettings().then(settings => {
+  if (modeTouched) return;
+  modeInputs.forEach(radio => { radio.checked = radio.value === settings.buttonMode; });
+});
+// ---- end Safari only ------------------------------------------------------------------
+
 } // end of startPopup

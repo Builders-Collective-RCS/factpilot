@@ -13,7 +13,7 @@
     "default_title": "FactPilot",
     "default_popup": "popup.html"
   },
-  "permissions": ["contextMenus", "scripting", "activeTab"],
+  "permissions": ["contextMenus", "scripting", "activeTab", "storage"],
   "host_permissions": ["https://factpilot-proxy.factpilot.workers.dev/*"],
   "background": {
     "scripts": ["config.js", "background.js"],

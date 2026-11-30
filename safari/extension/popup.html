@@ -24,6 +24,19 @@
     <p class="privacy">Text you check is sent to FactPilot's server to do the check.</p>
   </section>
 
+  <!-- Safari only: where the round FactPilot button appears on pages. Saved on this device
+       with chrome.storage.local; content.js reads it. -->
+  <details class="settings">
+    <summary>Button settings</summary>
+    <fieldset id="button-mode">
+      <legend>Show the FactPilot button</legend>
+      <label class="choice"><input type="radio" name="button-mode" value="always" checked> On every site</label>
+      <label class="choice"><input type="radio" name="button-mode" value="sites"> Only on my sites</label>
+      <label class="choice"><input type="radio" name="button-mode" value="never"> Never (use the menu instead)</label>
+    </fieldset>
+    <p class="note error" id="button-mode-error" role="alert" hidden></p>
+  </details>
+
   <!-- Manifest V3 blocks inline scripts, so the code lives in popup.js. -->
   <script src="popup.js"></script>
 </body>
