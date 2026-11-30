@@ -2,7 +2,8 @@
 // manifest.json). It shows a round FactPilot button that stays on screen and can be dragged
 // anywhere. Tapping it checks the selected text, or, with nothing selected, turns on
 // "tap a paragraph" mode. The text goes to background.js, which does the check and draws the
-// card. This file can't see config.js, and it never talks to the Worker itself.
+// card. This file can't see config.js, and it never talks to the Worker itself. The popup's
+// "Show the FactPilot button" setting can keep the button off the page (see "Start" below).
 (() => {
   const MAX_CHARS = 2000; // keep in step with MAX_CHARS in popup.js and background.js
   const DEBOUNCE_MS = 150;
@@ -307,8 +308,8 @@
 
   // Where the user put the button (its top-left corner), or null before the first drag: then
   // it sits at the default spot near the bottom-right corner, worked out again for the current
-  // screen. Only a drag changes it. Kept in memory only: the manifest has no "storage"
-  // permission, so each page starts at the default spot.
+  // screen. Only a drag changes it. Kept in memory only (the "storage" permission is used just
+  // for the button setting, never for this), so each page starts at the default spot.
   let pos = null;
   // Where the button is drawn: pos pulled inside the allowed area. Resize, rotation, zoom and
   // Safari's toolbar change only this, so the button goes back to the user's spot once that
@@ -361,11 +362,8 @@
       applyPosition();
     });
   }
-  window.addEventListener("resize", scheduleReclamp);
-  if (window.visualViewport) {
-    window.visualViewport.addEventListener("resize", scheduleReclamp);
-    window.visualViewport.addEventListener("scroll", scheduleReclamp);
-  }
+  // Attached in showButton() (see "Start" below): window resize, and the visualViewport's
+  // resize and scroll.
 
   // ---- Tooltip -------------------------------------------------------------------------
   let tipTimers = [];
@@ -516,10 +514,11 @@
   }
 
   // selectionchange fires many times while a selection is dragged, so wait for a short pause.
-  document.addEventListener("selectionchange", () => {
+  // Attached in showButton().
+  function onSelectionChange() {
     clearTimeout(timer);
     timer = setTimeout(update, DEBOUNCE_MS);
-  });
+  }
 
   // ---- Sending text --------------------------------------------------------------------
   function send(text) {
@@ -986,21 +985,143 @@
       runMotion();
     }
   }
-  document.addEventListener("fullscreenchange", onFullscreen);
-  document.addEventListener("webkitfullscreenchange", onFullscreen);
-
-  document.addEventListener("visibilitychange", () => {
+  function onVisibility() {
     if (document.hidden) {
       endMode();
       stopMotion();
     } else {
       runMotion();
     }
-  });
-  window.addEventListener("pagehide", endMode);
+  }
+  // onFullscreen, onVisibility and pagehide (which ends paragraph mode) are attached in
+  // showButton().
 
-  // ---- Start ---------------------------------------------------------------------------
-  if (!fullscreen()) document.documentElement.appendChild(host);
-  readInsets();
-  applyPosition();
+  // ---- Start, and the button setting ------------------------------------------------------
+  // The popup saves "Show the FactPilot button" in chrome.storage.local, on this device only.
+  // While the button is off, the host element is not on the page and none of the listeners
+  // below are attached (the button's own listeners can't fire without the button).
+  const SETTINGS_KEY = "buttonSettings"; // keep in step with popup.js
+
+  // [target, type, listener, options] for everything that runs only while the button is on.
+  // (Paragraph mode adds its own on top, in startMode().)
+  const pageListeners = [
+    [window, "resize", scheduleReclamp, false],
+    [document, "selectionchange", onSelectionChange, false],
+    [document, "fullscreenchange", onFullscreen, false],
+    [document, "webkitfullscreenchange", onFullscreen, false],
+    [document, "visibilitychange", onVisibility, false],
+    [window, "pagehide", endMode, false]
+  ];
+  if (window.visualViewport) {
+    pageListeners.push(
+      [window.visualViewport, "resize", scheduleReclamp, false],
+      [window.visualViewport, "scroll", scheduleReclamp, false]
+    );
+  }
+
+  let buttonOn = false;
+
+  // Put the button on the page, like on a freshly loaded page (at the default spot).
+  function showButton() {
+    if (buttonOn) return;
+    buttonOn = true;
+    pos = null;
+    for (const [target, type, listener, options] of pageListeners) target.addEventListener(type, listener, options);
+    if (!fullscreen()) document.documentElement.appendChild(host);
+    readInsets();
+    applyPosition();
+  }
+
+  // Take the button off the page: end paragraph mode (which clears its tints), hide the
+  // tooltip, stop every timer and animation, and forget the selection state.
+  function hideButton() {
+    if (!buttonOn) return;
+    buttonOn = false;
+    for (const [target, type, listener, options] of pageListeners) target.removeEventListener(type, listener, options);
+    endMode();
+    hideTip();
+    clearTimeout(timer);
+    cancelAnimationFrame(reclampFrame);
+    reclampFrame = 0;
+    stopMotion();
+    drag = null;
+    dragMoved = false;
+    ready = false;
+    amount = 0;
+    frozen = false;
+    motionEnds = null;
+    checkedEnds = null;
+    button.classList.remove("ready", "pressed", "dragging");
+    drift.style.transform = "";
+    host.remove();
+  }
+
+  // Site names are kept lowercased, without a leading "www." (or a trailing dot). Keep in step
+  // with normalizeSite in popup.js.
+  function normalizeSite(name) {
+    return String(name).trim().toLowerCase().replace(/\.$/, "").replace(/^www\./, "");
+  }
+
+  // A page matches a saved site when its name is the same, or ends with "." plus the saved
+  // name (so "example.com" also covers "news.example.com"). No public-suffix list.
+  function onMySites(sites) {
+    if (!Array.isArray(sites)) return false;
+    const here = normalizeSite(location.hostname);
+    return sites.some(site => {
+      if (typeof site !== "string") return false;
+      const saved = normalizeSite(site);
+      return Boolean(saved) && (here === saved || here.endsWith("." + saved));
+    });
+  }
+
+  // Anything missing or unexpected counts as the default ("On every site"), so the button
+  // stays visible. "never" hides it; "sites" shows it only on the saved sites.
+  function wantsButton(settings) {
+    if (!settings || typeof settings !== "object") return true;
+    if (settings.buttonMode === "never") return false;
+    if (settings.buttonMode === "sites") return onMySites(settings.sites);
+    return true;
+  }
+
+  function applySettings(settings) {
+    if (wantsButton(settings)) {
+      showButton();
+    } else {
+      hideButton();
+    }
+  }
+
+  // Changes made in the popup apply right away, without reloading the page.
+  let changedEarly = false; // a change came in before the first read finished; it is newer
+  try {
+    chrome.storage.onChanged.addListener((changes, area) => {
+      if (area !== "local" || !(SETTINGS_KEY in changes)) return;
+      changedEarly = true;
+      applySettings(changes[SETTINGS_KEY].newValue);
+    });
+  } catch (e) {
+    // No storage events: the setting read at start still applies.
+  }
+
+  (async () => {
+    let settings;
+    try {
+      settings = (await chrome.storage.local.get(SETTINGS_KEY))[SETTINGS_KEY];
+    } catch (e) {
+      settings = undefined; // the read failed: use the default
+    }
+    if (!changedEarly) applySettings(settings);
+  })();
+
+  // The popup asks for this page's name to offer "Add this site". Only the hostname is
+  // answered (no path or query), and only to this extension. This runs even while the button
+  // is off, so a site can be added from a page where the button isn't shown yet.
+  try {
+    chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
+      if (!message || message.type !== "get-hostname" || sender.id !== chrome.runtime.id) return;
+      sendResponse({ hostname: location.hostname });
+    });
+  } catch (e) {
+    // No messaging: the popup then treats this page as one where the button can't run.
+  }
 })();
