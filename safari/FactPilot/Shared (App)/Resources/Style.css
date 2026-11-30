@@ -8,26 +8,183 @@
     color-scheme: light dark;
 
     --spacing: 20px;
+    --text: #1c1c1e;
+    --secondary: #5a5a60;
+    --card: rgba(120, 120, 128, 0.12);
+    --accent: #0b4a7e;
+    --on: #1a7f37;
+    --off: #b3261e;
 }
 
+@media (prefers-color-scheme: dark) {
+    :root {
+        --text: #f2f2f7;
+        --secondary: #aeaeb2;
+        --card: rgba(120, 120, 128, 0.24);
+        --accent: #6cb4f0;
+        --on: #4cc46a;
+        --off: #ff7a6e;
+    }
+}
+
+/* Dynamic Type: the -apple-system keywords follow the user's text size on iOS.
+   Everything else is sized in rem/em so the layout grows with it. */
 html {
-    height: 100%;
+    font: 17px -apple-system, sans-serif;
+    font: -apple-system-body;
 }
 
 body {
+    margin: 0;
+    min-height: 100vh;
     display: flex;
     align-items: center;
     justify-content: center;
+    padding:
+        max(var(--spacing), env(safe-area-inset-top))
+        max(var(--spacing), env(safe-area-inset-right))
+        max(var(--spacing), env(safe-area-inset-bottom))
+        max(var(--spacing), env(safe-area-inset-left));
+    box-sizing: border-box;
+    color: var(--text);
+    line-height: 1.4;
+}
+
+main {
+    width: 100%;
+    max-width: 32rem;
+    display: flex;
     flex-direction: column;
+    gap: 1rem;
+}
 
-    gap: var(--spacing);
-    margin: 0 calc(var(--spacing) * 2);
-    height: 100%;
-
-    font: -apple-system-short-body;
+header {
     text-align: center;
 }
 
+header img {
+    width: 4.5rem;
+    height: 4.5rem;
+}
+
+h1 {
+    font: bold 1.6rem -apple-system, sans-serif;
+    font: -apple-system-title1;
+    font-weight: 700;
+    margin: 0.4rem 0 0.4rem;
+}
+
+p {
+    margin: 0;
+}
+
+.intro {
+    color: var(--secondary);
+}
+
+/* Status (macOS). Words carry the meaning; the mark and color only add to it. */
+.status-area {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.5rem;
+    text-align: center;
+}
+
+.status {
+    font-weight: 600;
+}
+
+.status.state-unknown {
+    font-weight: normal;
+}
+
+.status.state-on,
+.status.state-off {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4em;
+    padding: 0.3em 0.8em;
+    border-radius: 999px;
+    background: var(--card);
+}
+
+.status.state-on { color: var(--on); }
+.status.state-off { color: var(--off); }
+
+.status-mark {
+    font-weight: 800;
+}
+
+/* Numbered steps. role="list" in the HTML keeps VoiceOver's list reading
+   even though the native markers are replaced. */
+.steps {
+    list-style: none;
+    counter-reset: step;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+}
+
+.steps li {
+    counter-increment: step;
+    position: relative;
+    padding-left: 2.4em;
+    min-height: 1.75em;
+}
+
+.steps li::before {
+    content: counter(step);
+    position: absolute;
+    left: 0;
+    top: -0.1em;
+    width: 1.75em;
+    height: 1.75em;
+    line-height: 1.75em;
+    border-radius: 50%;
+    background: var(--accent);
+    color: #fff;
+    font-weight: 700;
+    font-size: 0.9em;
+    text-align: center;
+}
+
+@media (prefers-color-scheme: dark) {
+    .steps li::before { color: #0b1a2a; }
+}
+
+/* When the extension is already on, the setup steps step back. */
+body.state-on .setup-step {
+    color: var(--secondary);
+    font-size: 0.92em;
+}
+
+body.state-on .setup-step::before {
+    background: var(--card);
+    color: var(--secondary);
+}
+
+.note,
+.privacy {
+    font-size: 0.85em;
+    color: var(--secondary);
+}
+
+.privacy {
+    text-align: center;
+    padding-top: 0.25rem;
+}
+
+button {
+    font-size: 1em;
+    align-self: center;
+    min-height: 44px;
+    padding: 0.5em 1.2em;
+}
+
+/* Platform and state switches (driven by show() in Script.js). */
 body:not(.platform-mac, .platform-ios) :is(.platform-mac, .platform-ios) {
     display: none;
 }
@@ -37,10 +194,6 @@ body.platform-ios .platform-mac {
 }
 
 body.platform-mac .platform-ios {
-    display: none;
-}
-
-body.platform-ios .platform-mac {
     display: none;
 }
 
@@ -56,6 +209,8 @@ body.state-off :is(.state-on, .state-unknown) {
     display: none;
 }
 
-button {
-    font-size: 1em;
+/* The Mac window is small (425 x 560): keep the header compact there. */
+body.platform-mac header img {
+    width: 3.5rem;
+    height: 3.5rem;
 }
