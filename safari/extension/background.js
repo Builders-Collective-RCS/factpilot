@@ -110,6 +110,20 @@ function showPanel(data) {
     p.tip { margin-top: 12px; font-size: 12px; color: #57606a; }
     p.tip + p.report { margin-top: 6px; }
 
+    /* "Checked:" and the start of the checked text, above the badge. At most two lines; the
+       second ends with an ellipsis if the text is still too long. */
+    p.checked {
+      display: -webkit-box;
+      -webkit-box-orient: vertical;
+      -webkit-line-clamp: 2;
+      line-clamp: 2;
+      overflow: hidden;
+      margin: 0 0 8px;
+      font-size: 12px;
+      line-height: 1.45;
+      color: #57606a;
+    }
+
     /* The small, muted "Report a problem" link under the sources. */
     p.report { margin-top: 12px; font-size: 12px; }
     .report a { color: #57606a; }
@@ -215,6 +229,7 @@ function showPanel(data) {
     .sheet .badge { padding: 4px 14px; font-size: 13px; font-weight: 700; }
     .sheet p { font-size: 15px; line-height: 1.45; }
     .sheet p.searched { font-size: 13px; color: #555; }
+    .sheet p.checked { font-size: 13px; }
     .sheet p.tip, .sheet p.report { font-size: 12px; }
     .big-spinner {
       width: 34px;
@@ -349,6 +364,27 @@ function showPanel(data) {
     }
     shadow.appendChild(card);
     return;
+  }
+
+  // On result cards only: the start of the text that was checked (data.claim, the text sent
+  // for this check), so it is clear what the verdict is about. About 140 characters, cut at a
+  // word, with "..." only when something was cut. Error cards never get this line.
+  if (data.state === "result" && typeof data.claim === "string") {
+    let excerpt = data.claim.replace(/\s+/g, " ").trim();
+    if (excerpt.length > 140) {
+      const head = excerpt.slice(0, 140);
+      const space = head.lastIndexOf(" ");
+      excerpt = (space > 60 ? head.slice(0, space) : head).replace(/[\s.,;:!?-]+$/, "") + "...";
+    }
+    if (excerpt) {
+      const checked = document.createElement("p");
+      checked.className = "checked";
+      const checkedLabel = document.createElement("strong");
+      checkedLabel.textContent = "Checked: ";
+      checked.appendChild(checkedLabel);
+      checked.appendChild(document.createTextNode("\u201C" + excerpt + "\u201D"));
+      body.appendChild(checked);
+    }
   }
 
   const badge = document.createElement("span");
