@@ -9,8 +9,8 @@
 <body>
   <h1>FactPilot</h1>
   <!-- popup.js sets a class on <body>; popup.css shows the line that fits the platform. -->
-  <p class="desktop-only">Select text on a page, right-click, then choose Fact Check.</p>
-  <p class="ios-only">Select text on a page, open FactPilot, then tap Check.</p>
+  <p class="desktop-only">Select text on a page and click the round FactPilot button at the bottom right, or right-click and choose Fact Check.</p>
+  <p class="ios-only">Select text on a page and tap the round FactPilot button at the bottom right. Or paste text below.</p>
   <button type="button" id="how-to-use">How to use</button>
 
   <!-- For places where select + right-click doesn't work (Google Docs, PDFs, ...). -->
@@ -21,7 +21,7 @@
     <div class="counter" id="counter">0 / 2000</div>
     <button type="button" id="check" disabled>Check</button>
     <div id="result" aria-live="polite"></div>
-    <p class="privacy">Text you check is sent to FactPilot's server to do the check.</p>
+    <p class="privacy">Text you check is sent to FactPilot's server to do the check.<span class="desktop-only"> With right-click "Fact Check", the page's title, address (without anything after ? or #), publish date and up to 10,000 characters of its text are sent too.</span></p>
   </section>
 
   <!-- Safari only: where the round FactPilot button appears on pages. Saved on this device
@@ -39,7 +39,7 @@
       <p class="note">The button appears only on the sites you add. You can still check text from the menu on any site.</p>
       <p class="current-site" id="current-site" aria-live="polite"></p>
       <button type="button" id="toggle-site" disabled>Add this site</button>
-      <p class="note" id="site-unavailable" hidden>FactPilot's button only runs on https pages.</p>
+      <p class="note" id="site-unavailable" hidden>FactPilot can't read this page yet. Reload the page and try again. The button only runs on https pages, so it won't work on the Start Page or on http sites.</p>
       <h2 class="sites-heading">My sites</h2>
       <ul class="site-list" id="site-list"></ul>
       <p class="note" id="sites-empty" hidden>No sites yet. Open a page you want to check, open FactPilot, and tap Add this site.</p>
