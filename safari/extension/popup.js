@@ -330,6 +330,8 @@ function renderSites(settings) {
     item.append(name, remove);
     siteList.appendChild(item);
   });
+  sitesEmpty.textContent = "No sites yet. Open a page you want to check, open FactPilot, and "
+    + (isIOS() ? "tap" : "click") + " Add this site.";
   sitesEmpty.hidden = settings.sites.length > 0;
 }
 
