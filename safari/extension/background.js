@@ -1,9 +1,7 @@
-// Runs once when the extension is installed, updated, or Chrome is updated.
-// We register the context menu here rather than at the top level because MV3
-// service workers are torn down and restarted frequently. Top-level code re-runs
-// on every restart, and calling contextMenus.create() again with the same id
-// throws a "duplicate id" error. Menu items persist across restarts, so
-// creating them once on install is enough.
+// After a Mac TestFlight install, the right-click "Fact Check" item was missing. So
+// createContextMenu() (just above the onInstalled listener) creates it on every start of
+// this background script, which is not persistent. removeAll() runs first, so create()
+// does not fail with a "duplicate id" error.
 // TODO(Safari): importScripts only exists when the background runs as a service worker. If
 // Safari runs it as a page instead, the line below is skipped and FACTPILOT_URL and
 // FACTPILOT_SECRET would be missing: list config.js before background.js under
@@ -701,9 +699,10 @@ function readReply(data) {
   };
 }
 
-// Runs when the extension is installed or updated. The menu item is (re)created every
-// time; the welcome page opens only on a fresh install.
-chrome.runtime.onInstalled.addListener((details) => {
+// Create the right-click "Fact Check" item. It was missing after a Mac TestFlight install,
+// so this runs on every start of this non-persistent background script. removeAll() runs
+// first, so create() does not fail with a "duplicate id" error.
+function createContextMenu() {
   // TODO(iOS): iOS Safari has no context menu, so chrome.contextMenus is missing there.
   // The "?." skips the call instead of throwing when it is missing. The iOS replacement
   // for right-click goes here (for now the popup's paste-and-check box is the only way).
@@ -714,7 +713,14 @@ chrome.runtime.onInstalled.addListener((details) => {
       contexts: ["selection"]
     });
   });
+}
 
+// Top level, so it runs on every start of this background script, not only on install.
+createContextMenu();
+
+// Runs when the extension is installed or updated. It only opens the welcome page, and
+// only on a fresh install; the menu item is created above.
+chrome.runtime.onInstalled.addListener((details) => {
   // details.reason is "install" for a first install, and "update" or "chrome_update" for
   // updates (reloading an unpacked extension counts as an update). chrome.runtime.getURL
   // turns the file name into the full address of that page inside the extension.
