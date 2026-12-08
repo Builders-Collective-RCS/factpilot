@@ -204,7 +204,24 @@ function showPanel(data) {
       box-shadow: 0 -6px 24px rgba(0, 0, 0, .13);
       animation: factpilot-slide-up .45s cubic-bezier(.2, .8, .2, 1) both;
     }
-    .grabber { width: 38px; height: 5px; margin: 0 auto 14px; border-radius: 3px; background: #ccc; }
+    /* The drag handle: a 44px strip across the top of the sheet (a finger-sized target) with
+       the grey bar drawn in it. Sticky keeps it at the top while the card's content scrolls;
+       the negative margins undo the card's padding so it spans the full width. "inherit"
+       takes the card's own background. touch-action: none stops iOS from scrolling the page
+       or the card when the drag starts here. */
+    .grabber {
+      position: sticky;
+      top: 0;
+      z-index: 1;
+      height: 44px;
+      margin: -10px -20px 0;
+      background: inherit;
+      touch-action: none;
+      -webkit-user-select: none;
+      user-select: none;
+      cursor: grab;
+    }
+    .grabber::before { content: ""; display: block; width: 38px; height: 5px; margin: 10px auto 0; border-radius: 3px; background: #ccc; }
     .sheet .close {
       top: 16px;
       right: 16px;
@@ -277,6 +294,60 @@ function showPanel(data) {
     const grabber = document.createElement("div");
     grabber.className = "grabber";
     card.appendChild(grabber);
+
+    // Dragging the handle changes the sheet's height: up makes it taller (to a maximum that
+    // leaves part of the page visible at the top), down makes it shorter (never below the
+    // height it opened at). It stays where the finger lifts; there is no snapping.
+    // While the sheet is taller than its default, the inline height, min-height and
+    // max-height override the CSS limits (250px and 85vh). Back at the default, all three
+    // are cleared so the card has its natural size again.
+    let resize = null; // { id, startY, startHeight, minHeight, maxHeight } while dragging
+    grabber.addEventListener("pointerdown", (event) => {
+      if (!event.isPrimary || (event.pointerType === "mouse" && event.button !== 0)) return;
+      event.preventDefault();
+      // No inline height means the card is at its default, so its height now is the default.
+      if (!card.style.height) {
+        card.style.minHeight = "";
+        card.style.maxHeight = "";
+        resize = { minHeight: card.getBoundingClientRect().height };
+      } else {
+        resize = { minHeight: parseFloat(card.style.minHeight) };
+      }
+      // The maximum, worked out again on every drag: the visible window height (which,
+      // unlike vh, follows Safari's toolbars) minus the top safe area minus a 48px margin.
+      // The browser turns this calc() into pixels, which we read back.
+      card.style.maxHeight = "calc(" + window.innerHeight + "px - env(safe-area-inset-top, 0px) - 48px)";
+      resize.maxHeight = Math.max(parseFloat(getComputedStyle(card).maxHeight) || 0, resize.minHeight);
+      card.style.maxHeight = resize.maxHeight + "px";
+      card.style.minHeight = resize.minHeight + "px";
+      resize.id = event.pointerId;
+      resize.startY = event.clientY;
+      resize.startHeight = card.getBoundingClientRect().height;
+      try {
+        grabber.setPointerCapture(event.pointerId);
+      } catch (e) {
+        // Capture is only a help; the drag still works without it.
+      }
+    });
+    grabber.addEventListener("pointermove", (event) => {
+      if (!resize || event.pointerId !== resize.id) return;
+      // Moving up (smaller clientY) makes the card taller.
+      const wanted = resize.startHeight + (resize.startY - event.clientY);
+      const height = Math.min(resize.maxHeight, Math.max(resize.minHeight, wanted));
+      // At the default, clear the inline height so the card returns to its natural size.
+      card.style.height = height <= resize.minHeight + 0.5 ? "" : height + "px";
+    });
+    const endResize = (event) => {
+      if (!resize || event.pointerId !== resize.id) return;
+      resize = null;
+      // Back at the default: also clear the inline limits so the CSS ones apply again.
+      if (!card.style.height) {
+        card.style.minHeight = "";
+        card.style.maxHeight = "";
+      }
+    };
+    grabber.addEventListener("pointerup", endResize);
+    grabber.addEventListener("pointercancel", endResize);
   }
 
   // Draws an SVG icon from [tag, attributes] parts (this function can't share code with content.js).
