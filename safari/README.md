@@ -97,6 +97,10 @@ appears only on websites you allow, so to get it everywhere, choose Allow for al
   shares the site name, the claim, the verdict, the explanation and the source sites, never the page address.
 - On iPhone and iPad (touch screens) the card is a sheet at the bottom of the screen; on the Mac it is a card at
   the top right. On the sheet, the X has a 44px tap area and stays above the card's animated content.
+- On any touch screen, the sheet has a grey drag handle at the top that stays visible while the card scrolls.
+  Drag it up to make the sheet taller (up to the visible window height minus the top safe area and 48px) or
+  down to make it shorter (never below the height it opened at). It stays where you let go. Dragging the
+  handle doesn't scroll the page behind it. The Mac card has no handle.
 
 ## 4. Test it
 
@@ -124,6 +128,62 @@ To use it: select text on a page, tap the menu button next to the address bar, c
 select text and tap the round floating button, or tap the button and then tap a paragraph (see "The floating
 button" above): both start the check right away.
 
+## 6. TestFlight
+
+Version 1.0 is in internal TestFlight testing on iOS and macOS. Don't connect Xcode Cloud: it builds from git,
+where the gitignored `config.js` doesn't exist, so the build would fail.
+
+**Build number.** Each upload needs a build number that has not been used on that platform before (iOS and
+macOS count separately). Check the builds already in App Store Connect and pick an unused one. The number is
+`CURRENT_PROJECT_VERSION` on four lines of `FactPilot/FactPilot.xcodeproj/project.xcproj`: change all four.
+`MARKETING_VERSION` (1.0) is on four lines too.
+
+**Archive.** For us, Xcode Organizer's "Distribute App" button did nothing on both platforms (cause unknown),
+so archive and upload from the terminal instead. Archive in Xcode (Product > Archive) or, with Xcode quit,
+from the repo root:
+
+```sh
+mkdir -p ~/Library/Developer/Xcode/Archives/$(date +%Y-%m-%d)
+
+# macOS (verified)
+xcodebuild archive -project safari/FactPilot/FactPilot.xcodeproj -scheme "FactPilot (macOS)" \
+  -destination 'generic/platform=macOS' \
+  -archivePath ~/Library/Developer/Xcode/Archives/$(date +%Y-%m-%d)/"FactPilot (macOS) build N.xcarchive" \
+  -allowProvisioningUpdates
+
+# iOS (verified)
+xcodebuild archive -project safari/FactPilot/FactPilot.xcodeproj -scheme "FactPilot (iOS)" \
+  -destination 'generic/platform=iOS' \
+  -archivePath ~/Library/Developer/Xcode/Archives/$(date +%Y-%m-%d)/"FactPilot (iOS) build N.xcarchive" \
+  -allowProvisioningUpdates
+```
+
+Replace `N` with the build number. Success ends with `** ARCHIVE SUCCEEDED **`. These commands need the
+scheme to exist as a shared scheme on your Mac; if xcodebuild says it can't find the scheme, archive in Xcode.
+
+**Upload.** Run the export from a folder outside the repo. It uploads straight to App Store Connect:
+
+```sh
+ARCHIVE=$(ls -dt ~/Library/Developer/Xcode/Archives/*/"FactPilot (macOS)"*.xcarchive | head -1)  # or "FactPilot (iOS)"
+echo "$ARCHIVE"
+xcodebuild -exportArchive -archivePath "$ARCHIVE" -exportOptionsPlist ~/ExportOptions-testflight.plist \
+  -exportPath ./export -allowProvisioningUpdates
+```
+
+Success ends with `Upload succeeded.` and `** EXPORT SUCCEEDED **`; then the build appears in TestFlight.
+
+`~/ExportOptions-testflight.plist` lives in your home folder, not in the repo. It has six keys:
+
+- `method`: `app-store-connect`
+- `destination`: `upload`
+- `teamID`: `ZL88YNBZC6`
+- `signingStyle`: `automatic`
+- `uploadSymbols`: true
+- `manageAppVersionAndBuildNumber`: false
+
+**Permission.** The person uploading needs "Access to Cloud Managed Distribution Certificate". An Admin ticks it
+for them in App Store Connect (Users and Access).
+
 ## Known limitations
 
 - iOS Safari has no right-click menu, so on the iPhone checks go through the floating button or the popup.
@@ -131,7 +191,10 @@ button" above): both start the check right away.
   or editable areas. Like the popup, it sends only the selected text or the tapped paragraph, with no page
   context.
 - Sources are often missing. The result may show only what was searched for.
-- Not published yet. You have to build it yourself in Xcode.
+- Not on the App Store. Version 1.0 is in internal TestFlight testing (see "6. TestFlight"); otherwise build it
+  yourself in Xcode.
+- After a Mac TestFlight update, we saw Safari leave the extension switched off (cause unknown). Turn it back on
+  in Safari > Settings > Extensions.
 
 ## Troubleshooting
 
