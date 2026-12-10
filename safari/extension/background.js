@@ -251,24 +251,28 @@ function showPanel(data) {
       width: auto;
       max-height: 85vh;
       min-height: 250px;
-      padding: 10px 20px 34px;
+      /* A column: the header (.head) on top, then .body, the only part that scrolls. The card
+         itself never scrolls; its padding has moved to .body. */
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      padding: 0;
       border: none;
       border-radius: 24px 24px 0 0;
       box-shadow: 0 -6px 24px rgba(0, 0, 0, .13);
       animation: factpilot-slide-up .45s cubic-bezier(.2, .8, .2, 1) both;
     }
-    /* The drag handle: a 44px strip across the top of the sheet (a finger-sized target) with
-       the grey bar drawn in it. Sticky keeps it at the top while the card's content scrolls;
-       the negative margins undo the card's padding so it spans the full width. "inherit"
-       takes the card's own background. touch-action: none stops iOS from scrolling the page
-       or the card when the drag starts here. */
+    /* The header: the drag handle and the \u00d7 button. It is outside .body, so it stays at
+       the top without sticky and the text never scrolls above or under it. */
+    .sheet .head {
+      position: relative;
+      flex: none;
+    }
+    /* The drag handle: a 44px strip across the full width of the header (a finger-sized
+       target) with the grey bar drawn in it. touch-action: none stops iOS from scrolling the
+       page or the card when the drag starts here. */
     .grabber {
-      position: sticky;
-      top: 0;
-      z-index: 1;
       height: 44px;
-      margin: -10px -20px 0;
-      background: inherit;
       touch-action: none;
       -webkit-user-select: none;
       user-select: none;
@@ -285,15 +289,25 @@ function showPanel(data) {
       background: #eee;
       color: #444;
       font: 20px/30px system-ui, sans-serif;
-      /* The animated body below comes later in the page and gets its own layer, so it would
-         sit on top of this button and catch the taps. z-index keeps the button above it. */
+      /* The button and its tap area reach a little below the header. The animated body comes
+         later in the page and gets its own layer, so it would sit on top of that part and
+         catch the taps. z-index keeps the button above it. */
       z-index: 2;
       touch-action: manipulation;
       -webkit-tap-highlight-color: transparent;
     }
     /* An invisible frame 7px wide around the 30px circle: a 44px area that a finger can hit. */
     .sheet .close::before { content: ""; position: absolute; inset: -7px; }
-    .sheet .body { animation: factpilot-rise .35s ease-out both; }
+    /* The only scroller in the sheet. flex: 1 fills the card when the handle makes it taller;
+       min-height: 0 lets it shrink below its content (and scroll) at the card's max-height.
+       The 34px at the bottom keeps the last line clear of the home indicator. */
+    .sheet .body {
+      flex: 1 1 auto;
+      min-height: 0;
+      overflow-y: auto;
+      padding: 0 20px 34px;
+      animation: factpilot-rise .35s ease-out both;
+    }
     .sheet .badge { padding: 4px 14px; font-size: 13px; font-weight: 700; }
     .sheet p { font-size: 15px; line-height: 1.45; }
     .sheet p.searched { font-size: 13px; color: #555; }
@@ -364,10 +378,16 @@ function showPanel(data) {
 
   const card = document.createElement("div");
   card.className = "card" + (sheet ? " sheet" : "") + (sheet && replacing ? " no-anim" : "");
+  // Where the \u00d7 button goes: on the sheet a header above the body (with the drag handle),
+  // on the Mac the card itself as before.
+  let head = card;
   if (sheet) {
+    head = document.createElement("div");
+    head.className = "head";
+    card.appendChild(head);
     const grabber = document.createElement("div");
     grabber.className = "grabber";
-    card.appendChild(grabber);
+    head.appendChild(grabber);
 
     // Dragging the handle changes the sheet's height: up makes it taller (to a maximum that
     // leaves part of the page visible at the top), down makes it shorter (never below the
@@ -442,7 +462,7 @@ function showPanel(data) {
   close.setAttribute("aria-label", "Close");
   close.textContent = "\u00d7";
   close.addEventListener("click", closeCard);
-  card.appendChild(close);
+  head.appendChild(close);
 
   // Escape closes the card. The listener removes itself once the card is gone (closed with
   // Escape, with the \u00d7 button, or replaced by a newer card), so old listeners don't pile up.
