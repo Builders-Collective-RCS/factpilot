@@ -47,6 +47,9 @@ function readPage() {
 // This function also runs INSIDE the web page, so it must not use anything defined elsewhere in this file.
 function showPanel(data) {
   const existing = document.getElementById("factpilot-host");
+  // The page's own overflow value, saved by an earlier sheet that this one replaces
+  // (loading -> result), so the lock below is not saved twice and is released only once.
+  const savedLock = existing ? existing.factpilotLock : null;
   if (existing) existing.remove();
   // On touch screens (no mouse to hover with) the card is a sheet at the bottom of the screen.
   // When a card replaces another (loading -> result), the sheet doesn't slide in again.
@@ -57,6 +60,37 @@ function showPanel(data) {
   host.id = "factpilot-host";
   document.documentElement.appendChild(host);
   const shadow = host.attachShadow({ mode: "closed" });
+
+  // While the sheet is open, the page behind it must not scroll: overflow: hidden on <html>.
+  // lock holds the page's own inline value, put back by closeCard().
+  const root = document.documentElement;
+  let lock = null;
+  if (sheet) {
+    lock = savedLock || {
+      value: root.style.getPropertyValue("overflow"),
+      priority: root.style.getPropertyPriority("overflow")
+    };
+    root.style.setProperty("overflow", "hidden", "important");
+    host.factpilotLock = lock;
+  }
+  const releaseLock = (saved) => {
+    if (!saved) return;
+    if (saved.value) {
+      root.style.setProperty("overflow", saved.value, saved.priority);
+    } else {
+      root.style.removeProperty("overflow");
+    }
+  };
+  // A card that is not a sheet never locks; if it replaces a sheet, release that sheet's lock.
+  if (!sheet) releaseLock(savedLock);
+
+  // Every way of closing the card (the \u00d7 button, a tap outside the sheet, Escape) comes
+  // here. It runs once: later calls find the host already gone.
+  const closeCard = () => {
+    if (!host.isConnected) return;
+    host.remove();
+    releaseLock(lock);
+  };
 
   const style = document.createElement("style");
   style.textContent = `
@@ -183,6 +217,25 @@ function showPanel(data) {
     .share svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
 
     /* Touch screens: a sheet that slides up from the bottom over a dimmed page. */
+    /* The sheet's container is a modal <dialog> (above every page layer, page made inert).
+       Its browser defaults are all reset: it is a full-screen, see-through frame that only
+       holds .dim and .card, with a see-through backdrop (.dim does the dimming). */
+    .layer {
+      position: fixed;
+      inset: 0;
+      width: auto;
+      height: auto;
+      max-width: none;
+      max-height: none;
+      margin: 0;
+      padding: 0;
+      border: none;
+      background: transparent;
+      color: inherit;
+      overflow: visible;
+    }
+    .layer:focus, .layer:focus-visible { outline: none; }
+    .layer::backdrop { background: transparent; }
     .dim {
       position: fixed;
       inset: 0;
@@ -280,12 +333,33 @@ function showPanel(data) {
     NOT_CHECKABLE: "#57606a"
   };
 
+  // Where the card goes: on the sheet a modal <dialog>, on the Mac the shadow root as before.
+  // showModal() runs while the dialog is still empty, so it does not move focus to the
+  // \u00d7 button. Escape on a modal dialog fires "cancel"; its default would only hide the
+  // dialog, so it is replaced by closeCard().
+  let layer = shadow;
+  if (sheet) {
+    layer = document.createElement("dialog");
+    layer.className = "layer";
+    layer.addEventListener("cancel", (event) => {
+      event.preventDefault();
+      closeCard();
+    });
+    layer.addEventListener("close", closeCard);
+    shadow.appendChild(layer);
+    try {
+      layer.showModal();
+    } catch (e) {
+      layer.setAttribute("open", ""); // not modal, but the sheet still shows
+    }
+  }
+
   // A tap on the dim layer closes the sheet, like the \u00d7 button.
   if (sheet) {
     const dim = document.createElement("div");
     dim.className = "dim" + (replacing ? " no-anim" : "");
-    dim.addEventListener("click", () => host.remove());
-    shadow.appendChild(dim);
+    dim.addEventListener("click", closeCard);
+    layer.appendChild(dim);
   }
 
   const card = document.createElement("div");
@@ -367,7 +441,7 @@ function showPanel(data) {
   close.className = "close";
   close.setAttribute("aria-label", "Close");
   close.textContent = "\u00d7";
-  close.addEventListener("click", () => host.remove());
+  close.addEventListener("click", closeCard);
   card.appendChild(close);
 
   // Escape closes the card. The listener removes itself once the card is gone (closed with
@@ -379,7 +453,7 @@ function showPanel(data) {
       return;
     }
     if (event.key === "Escape") {
-      host.remove();
+      closeCard();
       document.removeEventListener("keydown", onKeydown);
     }
   };
@@ -431,7 +505,7 @@ function showPanel(data) {
       row.appendChild(label);
       body.appendChild(row);
     }
-    shadow.appendChild(card);
+    layer.appendChild(card);
     return;
   }
 
@@ -485,7 +559,7 @@ function showPanel(data) {
   if (data.state === "error") {
     card.setAttribute("role", "alert");
     addLine("", data.message);
-    shadow.appendChild(card);
+    layer.appendChild(card);
     return;
   }
 
@@ -628,7 +702,7 @@ function showPanel(data) {
 
   if (footer.children.length) body.appendChild(footer);
 
-  shadow.appendChild(card);
+  layer.appendChild(card);
 }
 
 // ---- Talking to the FactPilot Worker ---------------------------------------
