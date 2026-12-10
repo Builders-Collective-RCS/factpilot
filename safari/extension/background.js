@@ -242,6 +242,9 @@ function showPanel(data) {
       z-index: 2147483647;
       background: rgba(0, 0, 0, .4);
       animation: factpilot-fade-in .35s ease-out both;
+      /* A one-finger swipe here does nothing (the page behind stays put); a pinch still zooms
+         the page, and a tap still closes the sheet. */
+      touch-action: pinch-zoom;
     }
     .card.sheet {
       top: auto;
@@ -302,12 +305,15 @@ function showPanel(data) {
        min-height: 0 lets it shrink below its content (and scroll) at the card's max-height.
        The 34px at the bottom keeps the last line clear of the home indicator.
        overscroll-behavior: contain keeps a scroll that reaches the top or the end of the text
-       inside the sheet, instead of passing on to the page behind. */
+       inside the sheet, instead of passing on to the page behind.
+       touch-action: only vertical scrolling of the text and pinch zoom of the page start
+       here (no sideways pan, no double-tap zoom). */
     .sheet .body {
       flex: 1 1 auto;
       min-height: 0;
       overflow-y: auto;
       overscroll-behavior: contain;
+      touch-action: pan-y pinch-zoom;
       padding: 0 20px 34px;
       animation: factpilot-rise .35s ease-out both;
     }
