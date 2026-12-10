@@ -300,11 +300,14 @@ function showPanel(data) {
     .sheet .close::before { content: ""; position: absolute; inset: -7px; }
     /* The only scroller in the sheet. flex: 1 fills the card when the handle makes it taller;
        min-height: 0 lets it shrink below its content (and scroll) at the card's max-height.
-       The 34px at the bottom keeps the last line clear of the home indicator. */
+       The 34px at the bottom keeps the last line clear of the home indicator.
+       overscroll-behavior: contain keeps a scroll that reaches the top or the end of the text
+       inside the sheet, instead of passing on to the page behind. */
     .sheet .body {
       flex: 1 1 auto;
       min-height: 0;
       overflow-y: auto;
+      overscroll-behavior: contain;
       padding: 0 20px 34px;
       animation: factpilot-rise .35s ease-out both;
     }
