@@ -47,6 +47,9 @@ function readPage() {
 // This function also runs INSIDE the web page, so it must not use anything defined elsewhere in this file.
 function showPanel(data) {
   const existing = document.getElementById("factpilot-host");
+  // The page's own overflow value, saved by an earlier sheet that this one replaces
+  // (loading -> result), so the lock below is not saved twice and is released only once.
+  const savedLock = existing ? existing.factpilotLock : null;
   if (existing) existing.remove();
   // On touch screens (no mouse to hover with) the card is a sheet at the bottom of the screen.
   // When a card replaces another (loading -> result), the sheet doesn't slide in again.
@@ -57,6 +60,41 @@ function showPanel(data) {
   host.id = "factpilot-host";
   document.documentElement.appendChild(host);
   const shadow = host.attachShadow({ mode: "closed" });
+
+  // While the sheet is open, the page behind it must not scroll: overflow: hidden on <html>.
+  // lock holds the page's own inline value, put back by closeCard().
+  const root = document.documentElement;
+  let lock = null;
+  if (sheet) {
+    lock = savedLock || {
+      value: root.style.getPropertyValue("overflow"),
+      priority: root.style.getPropertyPriority("overflow")
+    };
+    root.style.setProperty("overflow", "hidden", "important");
+    host.factpilotLock = lock;
+  }
+  const releaseLock = (saved) => {
+    if (!saved) return;
+    if (saved.value) {
+      root.style.setProperty("overflow", saved.value, saved.priority);
+    } else {
+      root.style.removeProperty("overflow");
+    }
+  };
+  // A card that is not a sheet never locks; if it replaces a sheet, release that sheet's lock.
+  if (!sheet) releaseLock(savedLock);
+
+  // Stops the sheet's layer from following the visible area (set up below, sheet only).
+  let stopFollowing = () => {};
+
+  // Every way of closing the card (the \u00d7 button, a tap outside the sheet, Escape) comes
+  // here. It runs once: later calls find the host already gone.
+  const closeCard = () => {
+    if (!host.isConnected) return;
+    host.remove();
+    releaseLock(lock);
+    stopFollowing();
+  };
 
   const style = document.createElement("style");
   style.textContent = `
@@ -183,12 +221,46 @@ function showPanel(data) {
     .share svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
 
     /* Touch screens: a sheet that slides up from the bottom over a dimmed page. */
+    /* The sheet's container is a modal <dialog> (above every page layer, page made inert).
+       Its browser defaults are all reset: it is a see-through frame that only holds .dim and
+       .card, with a see-through backdrop (.dim does the dimming).
+       It covers exactly the visible part of the page, also while the page is pinch-zoomed:
+       --x and --y are where that part starts, --vw and --vh its size in screen points, and
+       --k (1 / zoom) shrinks it back onto that part, so the sheet keeps its size on screen.
+       The script sets them from visualViewport; without it the fallbacks give a plain
+       full-screen frame. Because the frame is transformed, the position: fixed .dim and .card
+       are placed inside it, not on the page. overflow: hidden keeps the card's slide-in
+       from making the frame scrollable. */
+    .layer {
+      position: fixed;
+      left: 0;
+      top: 0;
+      right: auto;
+      bottom: auto;
+      width: var(--vw, 100%);
+      height: var(--vh, 100%);
+      max-width: none;
+      max-height: none;
+      margin: 0;
+      padding: 0;
+      border: none;
+      background: transparent;
+      color: inherit;
+      overflow: hidden;
+      transform: translate(var(--x, 0px), var(--y, 0px)) scale(var(--k, 1));
+      transform-origin: 0 0;
+    }
+    .layer:focus, .layer:focus-visible { outline: none; }
+    .layer::backdrop { background: transparent; }
     .dim {
       position: fixed;
       inset: 0;
       z-index: 2147483647;
       background: rgba(0, 0, 0, .4);
       animation: factpilot-fade-in .35s ease-out both;
+      /* A one-finger swipe here does nothing (the page behind stays put); a pinch still zooms
+         the page, and a tap still closes the sheet. */
+      touch-action: pinch-zoom;
     }
     .card.sheet {
       top: auto;
@@ -196,26 +268,38 @@ function showPanel(data) {
       right: 0;
       bottom: 0;
       width: auto;
-      max-height: 85vh;
-      min-height: 250px;
-      padding: 10px 20px 34px;
+      /* Percentages are of the layer's height, which is the visible part of the page. */
+      max-height: 85%;
+      /* --h is the height the drag handle asks for (unset until the first drag). Where
+         min-height is larger than max-height, min-height wins, so the card is as tall as the
+         larger of min-height and its content (capped at 85%). That gives:
+         - opening (no --h): at least 250px, otherwise its content height up to 85%;
+         - --h below that: no effect, so a drag down stops at the height it opened at;
+         - --h above it: the card follows --h, up to the layer's height minus the top safe
+           area minus a 48px margin. */
+      min-height: max(250px, min(var(--h, 0px), 100% - env(safe-area-inset-top, 0px) - 48px));
+      /* A column: the header (.head) on top, then .body, the only part that scrolls. The card
+         itself never scrolls; its padding has moved to .body. */
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      padding: 0;
       border: none;
       border-radius: 24px 24px 0 0;
       box-shadow: 0 -6px 24px rgba(0, 0, 0, .13);
       animation: factpilot-slide-up .45s cubic-bezier(.2, .8, .2, 1) both;
     }
-    /* The drag handle: a 44px strip across the top of the sheet (a finger-sized target) with
-       the grey bar drawn in it. Sticky keeps it at the top while the card's content scrolls;
-       the negative margins undo the card's padding so it spans the full width. "inherit"
-       takes the card's own background. touch-action: none stops iOS from scrolling the page
-       or the card when the drag starts here. */
+    /* The header: the drag handle and the \u00d7 button. It is outside .body, so it stays at
+       the top without sticky and the text never scrolls above or under it. */
+    .sheet .head {
+      position: relative;
+      flex: none;
+    }
+    /* The drag handle: a 44px strip across the full width of the header (a finger-sized
+       target) with the grey bar drawn in it. touch-action: none stops iOS from scrolling the
+       page or the card when the drag starts here. */
     .grabber {
-      position: sticky;
-      top: 0;
-      z-index: 1;
       height: 44px;
-      margin: -10px -20px 0;
-      background: inherit;
       touch-action: none;
       -webkit-user-select: none;
       user-select: none;
@@ -232,15 +316,31 @@ function showPanel(data) {
       background: #eee;
       color: #444;
       font: 20px/30px system-ui, sans-serif;
-      /* The animated body below comes later in the page and gets its own layer, so it would
-         sit on top of this button and catch the taps. z-index keeps the button above it. */
+      /* The button and its tap area reach a little below the header. The animated body comes
+         later in the page and gets its own layer, so it would sit on top of that part and
+         catch the taps. z-index keeps the button above it. */
       z-index: 2;
       touch-action: manipulation;
       -webkit-tap-highlight-color: transparent;
     }
     /* An invisible frame 7px wide around the 30px circle: a 44px area that a finger can hit. */
     .sheet .close::before { content: ""; position: absolute; inset: -7px; }
-    .sheet .body { animation: factpilot-rise .35s ease-out both; }
+    /* The only scroller in the sheet. flex: 1 fills the card when the handle makes it taller;
+       min-height: 0 lets it shrink below its content (and scroll) at the card's max-height.
+       The 34px at the bottom keeps the last line clear of the home indicator.
+       overscroll-behavior: contain keeps a scroll that reaches the top or the end of the text
+       inside the sheet, instead of passing on to the page behind.
+       touch-action: only vertical scrolling of the text and pinch zoom of the page start
+       here (no sideways pan, no double-tap zoom). */
+    .sheet .body {
+      flex: 1 1 auto;
+      min-height: 0;
+      overflow-y: auto;
+      overscroll-behavior: contain;
+      touch-action: pan-y pinch-zoom;
+      padding: 0 20px 34px;
+      animation: factpilot-rise .35s ease-out both;
+    }
     .sheet .badge { padding: 4px 14px; font-size: 13px; font-weight: 700; }
     .sheet p { font-size: 15px; line-height: 1.45; }
     .sheet p.searched { font-size: 13px; color: #555; }
@@ -280,49 +380,105 @@ function showPanel(data) {
     NOT_CHECKABLE: "#57606a"
   };
 
+  // Where the card goes: on the sheet a modal <dialog>, on the Mac the shadow root as before.
+  // showModal() runs while the dialog is still empty, so it does not move focus to the
+  // \u00d7 button. Escape on a modal dialog fires "cancel"; its default would only hide the
+  // dialog, so it is replaced by closeCard().
+  let layer = shadow;
+  if (sheet) {
+    layer = document.createElement("dialog");
+    layer.className = "layer";
+    layer.addEventListener("cancel", (event) => {
+      event.preventDefault();
+      closeCard();
+    });
+    layer.addEventListener("close", closeCard);
+    shadow.appendChild(layer);
+    try {
+      layer.showModal();
+    } catch (e) {
+      layer.setAttribute("open", ""); // not modal, but the sheet still shows
+    }
+
+    // Keep the layer on the visible part of the page (see .layer in the CSS): once now, then
+    // at most once per frame after zoom, panning, Safari's toolbar or rotation change it.
+    // closeCard() stops this. A card replaced by a newer one is removed without closeCard(),
+    // so the next event or frame finds the host gone and stops it then.
+    const viewport = window.visualViewport;
+    if (viewport) {
+      let frame = 0;
+      const follow = () => {
+        frame = 0;
+        if (!host.isConnected) {
+          stopFollowing();
+          return;
+        }
+        const zoom = viewport.scale || 1;
+        layer.style.setProperty("--x", viewport.offsetLeft + "px");
+        layer.style.setProperty("--y", viewport.offsetTop + "px");
+        layer.style.setProperty("--vw", (viewport.width * zoom) + "px");
+        layer.style.setProperty("--vh", (viewport.height * zoom) + "px");
+        layer.style.setProperty("--k", String(1 / zoom));
+      };
+      const scheduleFollow = () => {
+        if (!host.isConnected) {
+          stopFollowing();
+          return;
+        }
+        if (!frame) frame = requestAnimationFrame(follow);
+      };
+      stopFollowing = () => {
+        if (frame) cancelAnimationFrame(frame);
+        frame = 0;
+        viewport.removeEventListener("resize", scheduleFollow);
+        viewport.removeEventListener("scroll", scheduleFollow);
+        window.removeEventListener("resize", scheduleFollow);
+      };
+      viewport.addEventListener("resize", scheduleFollow);
+      viewport.addEventListener("scroll", scheduleFollow);
+      window.addEventListener("resize", scheduleFollow);
+      follow();
+    }
+  }
+
   // A tap on the dim layer closes the sheet, like the \u00d7 button.
   if (sheet) {
     const dim = document.createElement("div");
     dim.className = "dim" + (replacing ? " no-anim" : "");
-    dim.addEventListener("click", () => host.remove());
-    shadow.appendChild(dim);
+    dim.addEventListener("click", closeCard);
+    layer.appendChild(dim);
   }
 
   const card = document.createElement("div");
   card.className = "card" + (sheet ? " sheet" : "") + (sheet && replacing ? " no-anim" : "");
+  // Where the \u00d7 button goes: on the sheet a header above the body (with the drag handle),
+  // on the Mac the card itself as before.
+  let head = card;
   if (sheet) {
+    head = document.createElement("div");
+    head.className = "head";
+    card.appendChild(head);
     const grabber = document.createElement("div");
     grabber.className = "grabber";
-    card.appendChild(grabber);
+    head.appendChild(grabber);
 
     // Dragging the handle changes the sheet's height: up makes it taller (to a maximum that
     // leaves part of the page visible at the top), down makes it shorter (never below the
     // height it opened at). It stays where the finger lifts; there is no snapping.
-    // While the sheet is taller than its default, the inline height, min-height and
-    // max-height override the CSS limits (250px and 85vh). Back at the default, all three
-    // are cleared so the card has its natural size again.
-    let resize = null; // { id, startY, startHeight, minHeight, maxHeight } while dragging
+    // The drag only sets --h; the CSS of .card.sheet keeps the height between those limits.
+    let resize = null; // { id, startY, startHeight, zoom } while dragging
     grabber.addEventListener("pointerdown", (event) => {
       if (!event.isPrimary || (event.pointerType === "mouse" && event.button !== 0)) return;
       event.preventDefault();
-      // No inline height means the card is at its default, so its height now is the default.
-      if (!card.style.height) {
-        card.style.minHeight = "";
-        card.style.maxHeight = "";
-        resize = { minHeight: card.getBoundingClientRect().height };
-      } else {
-        resize = { minHeight: parseFloat(card.style.minHeight) };
-      }
-      // The maximum, worked out again on every drag: the visible window height (which,
-      // unlike vh, follows Safari's toolbars) minus the top safe area minus a 48px margin.
-      // The browser turns this calc() into pixels, which we read back.
-      card.style.maxHeight = "calc(" + window.innerHeight + "px - env(safe-area-inset-top, 0px) - 48px)";
-      resize.maxHeight = Math.max(parseFloat(getComputedStyle(card).maxHeight) || 0, resize.minHeight);
-      card.style.maxHeight = resize.maxHeight + "px";
-      card.style.minHeight = resize.minHeight + "px";
-      resize.id = event.pointerId;
-      resize.startY = event.clientY;
-      resize.startHeight = card.getBoundingClientRect().height;
+      // The one height reading: the drag moves --h from the card's height now. That height
+      // and clientY are in page pixels; --h is in the layer's screen points, so the drag
+      // multiplies by the page zoom (1 when the page is not zoomed).
+      resize = {
+        id: event.pointerId,
+        startY: event.clientY,
+        startHeight: card.getBoundingClientRect().height,
+        zoom: window.visualViewport ? window.visualViewport.scale : 1
+      };
       try {
         grabber.setPointerCapture(event.pointerId);
       } catch (e) {
@@ -332,19 +488,11 @@ function showPanel(data) {
     grabber.addEventListener("pointermove", (event) => {
       if (!resize || event.pointerId !== resize.id) return;
       // Moving up (smaller clientY) makes the card taller.
-      const wanted = resize.startHeight + (resize.startY - event.clientY);
-      const height = Math.min(resize.maxHeight, Math.max(resize.minHeight, wanted));
-      // At the default, clear the inline height so the card returns to its natural size.
-      card.style.height = height <= resize.minHeight + 0.5 ? "" : height + "px";
+      card.style.setProperty("--h", ((resize.startHeight + (resize.startY - event.clientY)) * resize.zoom) + "px");
     });
     const endResize = (event) => {
       if (!resize || event.pointerId !== resize.id) return;
       resize = null;
-      // Back at the default: also clear the inline limits so the CSS ones apply again.
-      if (!card.style.height) {
-        card.style.minHeight = "";
-        card.style.maxHeight = "";
-      }
     };
     grabber.addEventListener("pointerup", endResize);
     grabber.addEventListener("pointercancel", endResize);
@@ -367,8 +515,8 @@ function showPanel(data) {
   close.className = "close";
   close.setAttribute("aria-label", "Close");
   close.textContent = "\u00d7";
-  close.addEventListener("click", () => host.remove());
-  card.appendChild(close);
+  close.addEventListener("click", closeCard);
+  head.appendChild(close);
 
   // Escape closes the card. The listener removes itself once the card is gone (closed with
   // Escape, with the \u00d7 button, or replaced by a newer card), so old listeners don't pile up.
@@ -379,7 +527,7 @@ function showPanel(data) {
       return;
     }
     if (event.key === "Escape") {
-      host.remove();
+      closeCard();
       document.removeEventListener("keydown", onKeydown);
     }
   };
@@ -431,7 +579,7 @@ function showPanel(data) {
       row.appendChild(label);
       body.appendChild(row);
     }
-    shadow.appendChild(card);
+    layer.appendChild(card);
     return;
   }
 
@@ -485,7 +633,7 @@ function showPanel(data) {
   if (data.state === "error") {
     card.setAttribute("role", "alert");
     addLine("", data.message);
-    shadow.appendChild(card);
+    layer.appendChild(card);
     return;
   }
 
@@ -628,7 +776,7 @@ function showPanel(data) {
 
   if (footer.children.length) body.appendChild(footer);
 
-  shadow.appendChild(card);
+  layer.appendChild(card);
 }
 
 // ---- Talking to the FactPilot Worker ---------------------------------------

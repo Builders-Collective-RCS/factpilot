@@ -97,7 +97,7 @@ appears only on websites you allow, so to get it everywhere, choose Allow for al
   shares the site name, the claim, the verdict, the explanation and the source sites, never the page address.
 - On iPhone and iPad (touch screens) the card is a sheet at the bottom of the screen; on the Mac it is a card at
   the top right. On the sheet, the X has a 44px tap area and stays above the card's animated content.
-- On any touch screen, the sheet has a grey drag handle at the top that stays visible while the card scrolls.
+- On any touch screen, the sheet has a grey drag handle at the top that stays visible while the text scrolls.
   Drag it up to make the sheet taller (up to the visible window height minus the top safe area and 48px) or
   down to make it shorter (never below the height it opened at). It stays where you let go. Dragging the
   handle doesn't scroll the page behind it. The Mac card has no handle.
