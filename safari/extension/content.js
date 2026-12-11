@@ -78,6 +78,10 @@
       user-select: none;
       touch-action: none;
       transition: transform .45s ease-out;
+      /* On touch screens the script shrinks the button with the CSS scale property while the
+         page is zoomed (see buttonZoom), from its top-left corner, where left/top place it.
+         scale is not in the transition, so zoom changes show at once. */
+      transform-origin: 0 0;
     }
     .fab.active { transition: transform .45s ${SPRING}; }
     .fab.dragging { cursor: grabbing; }
@@ -152,6 +156,7 @@
       opacity: 0;
       transform: translateX(var(--from, 6px));
       transition: opacity .2s ease-out, transform .25s ease-out;
+      transform-origin: 0 0; /* shrunk like the button while the page is zoomed */
     }
     .tip.show { opacity: 1; transform: none; }
 
@@ -286,6 +291,17 @@
     };
   }
 
+  // On touch screens the button and its tooltip keep their size on screen while the page is
+  // pinch-zoomed: they are shrunk by 1 / zoom (the CSS scale property), and SIZE, EDGE,
+  // DEFAULT_RIGHT, DEFAULT_BOTTOM, NUDGE and the tooltip's gap, which are distances on
+  // screen, are divided by the zoom to get page pixels. On a Mac (a mouse that can hover)
+  // this is always 1, so the button there zooms with the page as before.
+  const touchScreen = window.matchMedia("(hover: none)");
+  function buttonZoom() {
+    const v = window.visualViewport;
+    return touchScreen.matches && v && v.scale ? v.scale : 1;
+  }
+
   // Where the button's top-left corner may be, in position: fixed coordinates: the visible
   // part of the page (visualViewport, which follows pinch zoom and the keyboard) minus the
   // safe areas and EDGE. There are no other reserved bands. The safe areas are in unzoomed
@@ -293,15 +309,16 @@
   function allowedArea() {
     const v = window.visualViewport;
     const scale = (v && v.scale) || 1;
+    const zoom = buttonZoom();
     const left = v ? v.offsetLeft : 0;
     const top = v ? v.offsetTop : 0;
     const width = v ? v.width : window.innerWidth;
     const height = v ? v.height : window.innerHeight;
     return {
-      minX: left + insets.left / scale + EDGE,
-      minY: top + insets.top / scale + EDGE,
-      maxX: left + width - insets.right / scale - EDGE - SIZE,
-      maxY: top + height - insets.bottom / scale - EDGE - SIZE,
+      minX: left + insets.left / scale + EDGE / zoom,
+      minY: top + insets.top / scale + EDGE / zoom,
+      maxX: left + width - insets.right / scale - (EDGE + SIZE) / zoom,
+      maxY: top + height - insets.bottom / scale - (EDGE + SIZE) / zoom,
       middle: left + width / 2
     };
   }
@@ -322,7 +339,8 @@
     const scale = (v && v.scale) || 1;
     const right = (v ? v.offsetLeft + v.width : window.innerWidth) - insets.right / scale;
     const bottom = (v ? v.offsetTop + v.height : window.innerHeight) - insets.bottom / scale;
-    return { x: right - DEFAULT_RIGHT - SIZE, y: bottom - DEFAULT_BOTTOM - SIZE };
+    const zoom = buttonZoom();
+    return { x: right - (DEFAULT_RIGHT + SIZE) / zoom, y: bottom - (DEFAULT_BOTTOM + SIZE) / zoom };
   }
 
   function clampToArea(point) {
@@ -331,21 +349,29 @@
   }
 
   function onRightHalf() {
-    return shown.x + SIZE / 2 > allowedArea().middle;
+    return shown.x + SIZE / 2 / buttonZoom() > allowedArea().middle;
   }
 
   function applyPosition() {
+    const zoom = buttonZoom();
     shown = clampToArea(pos || defaultSpot());
     button.style.left = shown.x + "px";
     button.style.top = shown.y + "px";
+    // Keeps the button's size on screen while a touch screen page is zoomed (see buttonZoom).
+    if (zoom === 1) {
+      button.style.removeProperty("scale");
+    } else {
+      button.style.setProperty("scale", String(1 / zoom));
+    }
     // In paragraph mode, nudge toward the middle, but never out of the allowed area.
     nudged = 0;
     if (mode) {
       const area = allowedArea();
-      nudged = onRightHalf() ? -Math.min(NUDGE, Math.max(0, shown.x - area.minX))
-        : Math.min(NUDGE, Math.max(0, area.maxX - shown.x));
+      nudged = onRightHalf() ? -Math.min(NUDGE / zoom, Math.max(0, shown.x - area.minX))
+        : Math.min(NUDGE / zoom, Math.max(0, area.maxX - shown.x));
     }
-    button.style.transform = nudged ? "translateX(" + nudged + "px)" : "";
+    // nudged is in page pixels; the transform comes before the scale, so it is in screen pixels.
+    button.style.transform = nudged ? "translateX(" + (nudged * zoom) + "px)" : "";
     placeTip();
   }
 
@@ -389,9 +415,17 @@
     if (!shown || !host.isConnected) return;
     const right = onRightHalf();
     const x = shown.x + nudged;
+    // Shrunk like the button (see buttonZoom). offsetWidth and offsetHeight are the tooltip's
+    // size before that, in screen pixels, like SIZE and the 10px gap.
+    const zoom = buttonZoom();
+    if (zoom === 1) {
+      tip.style.removeProperty("scale");
+    } else {
+      tip.style.setProperty("scale", String(1 / zoom));
+    }
     tip.style.setProperty("--from", right ? "6px" : "-6px");
-    tip.style.left = (right ? x - 10 - tip.offsetWidth : x + SIZE + 10) + "px";
-    tip.style.top = (shown.y + SIZE / 2 - tip.offsetHeight / 2) + "px";
+    tip.style.left = (right ? x - (10 + tip.offsetWidth) / zoom : x + (SIZE + 10) / zoom) + "px";
+    tip.style.top = (shown.y + (SIZE - tip.offsetHeight) / 2 / zoom) + "px";
   }
 
   // ---- The "ready" drift ---------------------------------------------------------------
@@ -443,11 +477,16 @@
       return;
     }
 
-    // The drift also stays inside the allowed area.
+    // The drift also stays inside the allowed area. The drift is inside the button, so it is
+    // in screen pixels; the room around the button is in page pixels, so it is multiplied by
+    // the zoom (1 except on a zoomed touch screen page, see buttonZoom).
     const area = allowedArea();
+    const zoom = buttonZoom();
     const seconds = driftMs / 1000 * DRIFT_SPEED;
-    const x = clamp(amount * DRIFT_X * wave("x", seconds), area.minX - shown.x - nudged, area.maxX - shown.x - nudged);
-    const y = clamp(amount * DRIFT_Y * wave("y", seconds), area.minY - shown.y, area.maxY - shown.y);
+    const x = clamp(amount * DRIFT_X * wave("x", seconds),
+      (area.minX - shown.x - nudged) * zoom, (area.maxX - shown.x - nudged) * zoom);
+    const y = clamp(amount * DRIFT_Y * wave("y", seconds),
+      (area.minY - shown.y) * zoom, (area.maxY - shown.y) * zoom);
     const turn = amount * DRIFT_TURN * wave("turn", seconds);
     drift.style.transform = "translate(" + x.toFixed(2) + "px, " + y.toFixed(2) + "px) rotate("
       + turn.toFixed(2) + "deg)";
