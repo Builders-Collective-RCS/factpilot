@@ -1,6 +1,6 @@
 # FactPilot
 
-A Chrome extension that lets you select text on any webpage, or paste text into its toolbar popup, and get an AI-generated fact-check verdict. Live on the Chrome Web Store (unlisted) as version 0.1.4.
+A browser extension for Chrome and Safari that lets you select text on any webpage, or paste text into its toolbar popup, and get an AI-generated fact-check verdict. Live on the Chrome Web Store (unlisted) as version 0.1.4, and on the App Store for iPhone and iPad as version 1.0.
 
 ## How it works
 
@@ -30,9 +30,11 @@ Users need no API key: the Gemini key lives only in the Worker.
 - [x] Toolbar popup (0.1.4): a "How to use" button and a paste-and-check box for places where right-click doesn't work, like Google Docs
 - [x] Published on the Chrome Web Store as 0.1.4 (unlisted), with a new screenshot and promo tile
 - [x] Tips worded to fit pasted text too, and a hint to turn on "Allow access to file URLs" for files on your computer (in the blocked-page tooltip and on the welcome page)
+- [x] Safari version (`safari/`) published on the App Store for iPhone and iPad as 1.0, with a support page (`support/`)
 
 **Not done:**
 - [ ] Support for multiple models
+- [ ] Release of the Mac Safari version (in TestFlight only)
 
 ## Getting started
 
@@ -67,9 +69,9 @@ The extension talks to a deployed FactPilot Worker, not to Gemini directly. If s
    - Test by selecting text on any page and right-clicking "Fact Check"
    - Also click the FactPilot toolbar icon, paste a sentence into the box and press Check
 
-## Safari (macOS and iPhone)
+## Safari (iPhone, iPad and Mac)
 
-The Safari version of FactPilot lives in `safari/`. It works on Safari on a Mac and on an iPhone, and is in internal TestFlight testing (version 1.0), not on the App Store yet. See `safari/README.md` for the build steps.
+The Safari version of FactPilot lives in `safari/`. Version 1.0 is live on the App Store for iPhone and iPad, published by Paced Breathing LLC. The Mac version is in TestFlight only, not released yet. See `safari/README.md` for the build steps.
 
 The App Store support page is in `support/`, a separate Cloudflare Worker (`factpilot-support`) at https://factpilot-support.factpilot.workers.dev/.
 
@@ -151,7 +153,7 @@ Each run prints an estimated cost and logs it to `testing/spend_log.jsonl` (giti
 2. Run `python tools/package.py`. It builds `dist/factpilot-<version>.zip` (`dist/` is gitignored) and checks `config.js` first without printing its values. The script lists the files to include explicitly, so a new runtime file (like the popup files) must be added to `files` in `tools/package.py`, or it will be missing from the zip.
 3. Test the zip, not just the project folder: unzip it into a fresh folder outside the project, load it unpacked, try the popup (one paste check) and one right-click check, then delete the folder and remove the test extension. The zip contains the real `config.js`, so never share it or commit it.
 4. Upload the zip in the Chrome Web Store Developer Dashboard. If behavior changed, update the listing text, the test instructions and the Privacy practices answers too.
-5. The privacy policy page is not in this repo (it lives in the separate `factpilot-privacy` Worker). Update and redeploy it when what the extension sends changes.
+5. The privacy policy page is not in this repo (it lives in the separate `factpilot-privacy` Worker). It also covers the Safari app. Update and redeploy it when what either version sends changes.
 
 Line endings: the repo uses LF. Set `"files.eol": "\n"` in VS Code so editors on Windows don't save CRLF and create whole-file diffs.
 
