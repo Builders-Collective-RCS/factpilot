@@ -171,3 +171,11 @@ Line endings: the repo uses LF. Set `"files.eol": "\n"` in VS Code so editors on
 4. Bring the winning prompt into the product: send page title, URL and article text, and parse the JSON response. — **Done:** the prompt now lives in the Worker, and the extension validates the Worker's reply.
 5. Experiment: missing context and base rates. Every number must come from a cited source, and "no reliable data found" is an allowed answer. Build it only if the experiment finds real, citable numbers.
 6. Later: the in-page panel is done (loading, result and error states, closing with Escape, and a "Report a problem" link added in 0.1.2). Version 0.1.3 added a welcome page that opens once on first install, short tips in the card for very long or very short selections, and a "!" toolbar badge on pages where Chrome blocks extensions. Version 0.1.4 added the toolbar popup with a paste-and-check box and is live on the Chrome Web Store (unlisted). Remaining: a decision about how much page text to send, since pages can be logged-in or private, and a possible whole-article check (an idea for 0.2.0).
+
+## License
+
+FactPilot is released under the [MIT License](LICENSE).
+
+## Acknowledgments
+
+Credit to Mihai for guidance.
