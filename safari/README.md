@@ -1,6 +1,6 @@
 # FactPilot for Safari
 
-This folder holds the Safari port of FactPilot (macOS and iOS):
+This folder holds the Safari port of FactPilot (macOS, and iOS for iPhone and iPad):
 
 - `extension/`: the Safari copy of the web extension (manifest, `background.js`, popup, welcome page, icons).
 - `FactPilot/`: the Xcode project (app name `FactPilot`, bundle identifiers `com.builderscollective.factpilot` for the app and
@@ -43,7 +43,7 @@ The Xcode project already lists `config.js` as a resource. Without the file the 
 ## 2. Build in Xcode
 
 1. Open `safari/FactPilot/FactPilot.xcodeproj`.
-2. The project is set up for the Builders Collective team (`ZL88YNBZC6`) with the bundle identifiers
+2. The project is set up for the Paced Breathing LLC team (`ZL88YNBZC6`) with the bundle identifiers
    `com.builderscollective.factpilot` (app) and `com.builderscollective.factpilot.extension` (extension). Your
    Apple ID must be a member of that team: add it in Xcode > Settings > Accounts.
 3. Pick the `FactPilot (macOS)` scheme and "My Mac" (or `FactPilot (iOS)` and a simulator or device),
@@ -86,7 +86,8 @@ appears only on websites you allow, so to get it everywhere, choose Allow for al
 - It stays on screen and can be dragged anywhere on the visible screen, up to 10px from each edge (plus the
   safe areas). It starts near the bottom-right corner. A press that moves more than 6px is a drag, never a tap.
   Resizing, rotating, zooming or Safari's toolbar only pull it inside when needed; it then goes back to where
-  you put it. The position is kept per page only, because the extension has no storage permission.
+  you put it. The position is kept per page only, in memory; the `storage` permission is used only for the
+  button setting in the popup.
 - With text selected, it pulses gently. One tap checks the selected text, and the text stays selected.
 - With nothing selected, a tap turns on "tap a paragraph" mode: the button turns into an X, the paragraphs
   on screen are tinted, and tapping one checks it (links in it don't open). The mode stays on for the next
@@ -109,14 +110,14 @@ reach the fact-check service" means the request failed: check your connection, t
 and that the extension is allowed to reach the service. "Can't find variable: FACTPILOT_URL" means `config.js`
 is not loading.
 
-## 5. iPhone
+## 5. iPhone and iPad
 
-To run FactPilot on a real iPhone:
+To run FactPilot on a real iPhone or iPad:
 
 1. Connect the phone to the Mac once with a data cable (not a charge-only one), and tap **Trust** when the
    phone asks whether to trust this Mac.
 2. On the phone: Settings → Privacy & Security → **Developer Mode**: turn it on. The phone restarts.
-3. In Xcode, open `safari/FactPilot/FactPilot.xcodeproj` (it already uses the Builders Collective team, see
+3. In Xcode, open `safari/FactPilot/FactPilot.xcodeproj` (it already uses the Paced Breathing LLC team, see
    step 2 of "Build in Xcode").
 4. Pick the `FactPilot (iOS)` scheme, choose your phone as the destination and press Run (⌘R).
 5. If the phone won't open the app: Settings → General → VPN & Device Management, choose your developer
@@ -130,13 +131,15 @@ button" above): both start the check right away.
 
 ## 6. TestFlight
 
-Version 1.0 is in internal TestFlight testing on iOS and macOS. Don't connect Xcode Cloud: it builds from git,
-where the gitignored `config.js` doesn't exist, so the build would fail.
+Version 1.0 is live on the App Store for iPhone and iPad; the Mac version is in TestFlight only. Builds for both
+are uploaded as described here. Don't connect Xcode Cloud: it builds from git, where the gitignored `config.js`
+doesn't exist, so the build would fail.
 
 **Build number.** Each upload needs a build number that has not been used on that platform before (iOS and
 macOS count separately). Check the builds already in App Store Connect and pick an unused one. The number is
 `CURRENT_PROJECT_VERSION` on four lines of `FactPilot/FactPilot.xcodeproj/project.xcproj`: change all four.
-`MARKETING_VERSION` (1.0) is on four lines too.
+`MARKETING_VERSION` (1.0) is on four lines too. Once a version is released on the App Store, the next update on
+that platform needs a higher one.
 
 **Archive.** For us, Xcode Organizer's "Distribute App" button did nothing on both platforms (cause unknown),
 so archive and upload from the terminal instead. Archive in Xcode (Product > Archive) or, with Xcode quit,
@@ -186,12 +189,12 @@ for them in App Store Connect (Users and Access).
 
 ## Known limitations
 
-- iOS Safari has no right-click menu, so on the iPhone checks go through the floating button or the popup.
+- iOS Safari has no right-click menu, so on iPhone and iPad checks go through the floating button or the popup.
 - The floating button does not appear on http pages or inside iframes, and it never checks text in input boxes
   or editable areas. Like the popup, it sends only the selected text or the tapped paragraph, with no page
   context.
 - Sources are often missing. The result may show only what was searched for.
-- Not on the App Store. Version 1.0 is in internal TestFlight testing (see "6. TestFlight"); otherwise build it
+- The Mac version is not on the App Store. It is in TestFlight only (see "6. TestFlight"); otherwise build it
   yourself in Xcode.
 - After a Mac TestFlight update, we saw Safari leave the extension switched off (cause unknown). Turn it back on
   in Safari > Settings > Extensions.
