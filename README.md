@@ -71,9 +71,11 @@ The extension talks to a deployed FactPilot Worker, not to Gemini directly. If s
 
 ## Safari (iPhone, iPad and Mac)
 
-The Safari version of FactPilot lives in `safari/`. Version 1.0 is live on the App Store for iPhone and iPad, published by Paced Breathing LLC. The Mac version is in TestFlight only, not released yet. See `safari/README.md` for the build steps.
+The Safari version of FactPilot lives in `safari/`. Version 1.0 is live on [the App Store](https://apps.apple.com/us/app/factpilot/id6835760474) for iPhone and iPad, published by Paced Breathing LLC. The Mac version is in TestFlight only, not released yet. See `safari/README.md` for the build steps.
 
 The App Store support page is in `support/`, a separate Cloudflare Worker (`factpilot-support`) at https://factpilot-support.factpilot.workers.dev/.
+
+The "Get FactPilot" landing page is in `get/`, a separate Cloudflare Worker (`factpilot`) at https://factpilot.factpilot.workers.dev/.
 
 ## Worker local testing (optional)
 
